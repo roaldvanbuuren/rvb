@@ -278,7 +278,11 @@ void main(){
   float r = dot(q, q);
   if (r > 1.0) discard;
   // a dot has a bright core; mist (vSoft) is a coreless puff that fades to nothing at its edge
-  float a = mix(exp(-r * 7.0) + exp(-r * 2.2) * 0.22, exp(-r * 2.4) * (1.0 - r) * 0.8, vSoft) * vCol.a;
+  float a;
+  if (vSoft > 1.5) { // a four-point sparkle: two thin crossed rays and a hot centre
+    vec2 b = abs(q);
+    a = (exp(-b.x * 14.0) * exp(-b.y * 2.4) + exp(-b.y * 14.0) * exp(-b.x * 2.4) + exp(-r * 18.0)) * (1.0 - r) * vCol.a;
+  } else a = mix(exp(-r * 7.0) + exp(-r * 2.2) * 0.22, exp(-r * 2.4) * (1.0 - r) * 0.8, vSoft) * vCol.a;
   o = vec4(vCol.rgb * a, 1.0);
 }`;
     const LVS = `#version 300 es
@@ -421,6 +425,15 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
       : PAINT
       ? [[0, 0.07, 0.13, 0.36], [0.3, 0.17, 0.33, 0.7], [0.5, 0.42, 0.63, 0.82], [0.62, 0.9, 0.89, 0.7], [0.8, 0.97, 0.77, 0.2], [1, 0.9, 0.42, 0.12]]
       : [[0, 0.5, 0.66, 0.86], [0.4, 0.86, 0.87, 0.82], [0.72, 0.96, 0.66, 0.25], [1, 0.88, 0.32, 0.15]];
+    // logres, the forest: deep violet > lilac > pink lilac > rose > magenta > white sparkle
+    const HS2 = [[0, 0.4, 0.3, 0.58], [0.3, 0.66, 0.52, 0.88], [0.5, 0.84, 0.66, 0.95], [0.68, 0.96, 0.7, 0.96], [0.84, 1, 0.6, 0.9], [1, 1, 0.97, 1]];
+    const heat2 = (h: number, out: Float32Array, o: number) => {
+      h = clamp(h);
+      let k = 0; while (k < HS2.length - 2 && h > HS2[k + 1][0]) k++;
+      const a = HS2[k], b = HS2[k + 1], u = (h - a[0]) / (b[0] - a[0]);
+      out[o] = a[1] + (b[1] - a[1]) * u; out[o + 1] = a[2] + (b[2] - a[2]) * u; out[o + 2] = a[3] + (b[3] - a[3]) * u;
+    };
+    const tmpC = new Float32Array(3);
     const heatRGB = (h: number, out: Float32Array, o: number, m: number) => {
       h = clamp(h);
       let k = 0; while (k < HS.length - 2 && h > HS[k + 1][0]) k++;
@@ -783,12 +796,109 @@ void main(){
       }
     }
 
+
+    // ---------- logres: the forest, the rings, the stag, the lake ----------
+    // A wood of a dozen trees drawn like the picture that started this: fine line trunks and branches, canopies of glitter
+    // in clumps, curtains of light falling from them, mist on the ground and a few four-point stars in the gaps.
+    // amt: how much of the wood is there (the edge of it, or deep inside); fall: how hard the light comes down.
+    function forest(i: number, tm: number, amt: number, fall: number) {
+      const s = sens[i], NT = wide ? 9 : 5, j = i % NT;
+      const fj = hsh(j * 3.7 + 1), fk = hsh(j * 5.1 + 2), fl = hsh(j * 9.3 + 3);
+      const d = fk, sc = 0.55 + 0.6 * d;
+      const bx = (-1 + ((j + 0.5) / NT) * 2) * A * 1.04 + (fj - 0.5) * A * (wide ? 0.1 : 0.16);
+      const ground = -1.02 + 0.1 * (1 - d), H = (0.62 + 0.5 * fl) * sc, topY = ground + H;
+      const rx = (0.17 + 0.09 * fj) * sc * (wide ? 1 : 0.85), ry = rx * 0.8, lean = (fj - 0.5) * 0.08 * sc;
+      const near = 0.45 + 0.55 * d, r = hsh(i * 0.731 + 0.3);
+      tz = 0;
+      if (r < 0.2) { // the trunk: two fine strokes, narrowing as they rise into the canopy
+        const v = (sy[i] + 1) / 2, side = i & 1 ? 1 : -1, tw = 0.011 * sc * (1 - 0.55 * v);
+        tx = bx + lean * v + side * tw; ty = ground + v * (H - ry * 0.4);
+        ta = 0.62 * near * br[i] * amt; ts = 2.2; th = 0.6 + 0.1 * s; return 1;
+      }
+      if (r < 0.27) { // branches, from the upper trunk out into the clumps
+        const v0 = 0.5 + 0.35 * hsh(i * 1.7), u = (sx[i] + 1) / 2;
+        const sxp = bx + lean * v0, syp = ground + v0 * (H - ry * 0.4);
+        const ex = bx + lean + (hsh(i * 2.3) - 0.5) * 2 * rx * 0.85, ey = topY + (hsh(i * 3.1) - 0.3) * ry * 0.7;
+        tx = sxp + (ex - sxp) * u; ty = syp + (ey - syp) * u + Math.sin(u * Math.PI) * 0.03 * sc;
+        ta = 0.45 * near * br[i] * amt * (1 - 0.5 * u); ts = 2; th = 0.5 + 0.1 * s; return 1;
+      }
+      if (r < 0.78) { // the canopy: glitter gathered in clumps, a few grains of white in it
+        const c = Math.floor(hsh(i * 1.3) * 6), cxo = (hsh(j * 7 + c) - 0.5) * 2 * rx * 0.72, cyo = (hsh(j * 11 + c) - 0.45) * 2 * ry * 0.6;
+        const breathe = 1 + 0.03 * Math.sin(tm * 0.6 + j);
+        tx = bx + lean + cxo + gx[i] * rx * 0.34 * breathe + 0.004 * Math.sin(tm * 0.9 + ph[i]);
+        ty = topY + cyo + gy[i] * ry * 0.3 * breathe + 0.004 * Math.cos(tm * 0.8 + ph[i]);
+        const white = i % 13 === 0, glow = i % 11 === 0;
+        if (glow) { // a soft light inside each clump, so the canopy reads as a luminous mass
+          tx = bx + lean + cxo + gx[i] * rx * 0.2; ty = topY + cyo + gy[i] * ry * 0.18;
+          ta = 0.05 * near * amt * br[i]; ts = 22 + 22 * br[i]; th = 0.5 + 0.3 * s; return 0.8;
+        }
+        ta = (white ? 0.7 : 0.3 + 0.22 * br[i]) * near * amt * (0.8 + 0.2 * Math.sin(tm * 2 + ph[i] * 4)); ts = white ? 2.8 : 2.6;
+        th = white ? 0.97 : 0.36 + 0.5 * s * (0.6 + 0.4 * d); return 1;
+      }
+      if (r < 0.88) { // curtains of light falling from under the canopy
+        const fa = 0.35 + 0.65 * fall, len = (0.22 + 0.34 * fl) * sc * (1 + 0.8 * fa), sp = (0.05 + 0.1 * s) * (0.4 + 1.6 * fa);
+        const u = fract(ph[i] / (Math.PI * 2) + tm * sp);
+        wrap = u < lastU[i]; lastU[i] = u;
+        tx = bx + lean + sx[i] * rx * 0.8; ty = topY - ry * 0.35 - u * len;
+        ta = (0.12 + 0.42 * fa) * (1 - u) * (1 - u) * near * amt * sstep(0, 0.06, u) * br[i]; ts = 2.1; th = 0.62 + 0.2 * s; return 1.5;
+      }
+      if (r < 0.95) { // mist along the forest floor
+        tx = sx[i] * A * 1.1 + 0.1 * Math.sin(tm * 0.04 + ph[i]); ty = -0.98 + ((sy[i] + 1) / 2) * 0.28 + 0.02 * Math.sin(tm * 0.1 + ph[i]);
+        ta = (i % 2 ? 0.022 : 0) * br[i] * amt; ts = 40 + 40 * br[i]; th = 0.45 + 0.2 * s; return 0.6;
+      }
+      // the stars between the trees: a few of them sparkle
+      tx = sx[i] * A * 1.02; ty = -0.1 + ((sy[i] + 1) / 2) * 1.12;
+      const spk = i % 9 === 0;
+      if (spk) tStar = 1;
+      ta = (spk ? 0.55 : 0.12) * br[i] * amt * (0.55 + 0.45 * Math.sin(tm * (0.8 + s) + ph[i] * 3)); ts = spk ? 9 + 8 * br[i] : 1.8; th = 0.9 + 0.1 * s; return 0.8;
+    }
+
+    // the white stag, in fine line: body and legs (facing left), the far legs, and two branched antlers
+    const STAG: number[][][] = [
+      [[-0.62, 0.38], [-0.6, 0.33], [-0.5, 0.3], [-0.4, 0.2], [-0.36, 0.02], [-0.34, -0.45], [-0.33, -0.52], [-0.29, -0.52], [-0.28, -0.1], [0.05, -0.12], [0.22, -0.1], [0.24, -0.5], [0.25, -0.56], [0.3, -0.56], [0.33, -0.3], [0.36, -0.1], [0.4, 0.1], [0.45, 0.17], [0.3, 0.22], [-0.05, 0.2], [-0.25, 0.26], [-0.33, 0.4], [-0.42, 0.5], [-0.36, 0.61], [-0.44, 0.55], [-0.52, 0.48], [-0.62, 0.38]],
+      [[-0.3, -0.08], [-0.26, -0.46], [-0.24, -0.5]], [[0.18, -0.1], [0.16, -0.48], [0.18, -0.52]],
+      [[-0.43, 0.52], [-0.39, 0.63], [-0.34, 0.78], [-0.28, 0.92], [-0.3, 1.02]], [[-0.36, 0.72], [-0.44, 0.84]], [[-0.3, 0.88], [-0.22, 0.98]], [[-0.31, 0.97], [-0.38, 1.06]],
+      [[-0.47, 0.53], [-0.5, 0.66], [-0.52, 0.82], [-0.48, 0.96]], [[-0.51, 0.74], [-0.6, 0.82]], [[-0.5, 0.9], [-0.58, 0.98]],
+    ];
+    const stagPts = (() => { // every segment, with the running length, so points can be laid evenly along it
+      const seg: number[][] = []; let L = 0;
+      for (const pl of STAG) for (let k = 0; k < pl.length - 1; k++) { const [a, b] = [pl[k], pl[k + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a[0], a[1], b[0], b[1], L, l]); L += l; }
+      return { seg, L };
+    })();
+    function stagAt(f: number): [number, number] {
+      const want = f * stagPts.L; let lo = 0, hi = stagPts.seg.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (stagPts.seg[m][4] <= want) lo = m; else hi = m - 1; }
+      const g = stagPts.seg[lo], u = (want - g[4]) / Math.max(1e-6, g[5]);
+      return [g[0] + (g[2] - g[0]) * u, g[1] + (g[3] - g[1]) * u];
+    }
+
+    // Excalibur and the arm that holds it, in outline: blade, crossguard, grip, pommel; the sleeve rising from the water
+    const SWORD: number[][][] = [
+      [[-0.022, 0.16], [-0.022, 0.86], [0, 0.95], [0.022, 0.86], [0.022, 0.16]], [[0, 0.2], [0, 0.82]],
+      [[-0.12, 0.15], [-0.13, 0.17], [0.13, 0.17], [0.12, 0.15], [-0.12, 0.15]],
+      [[-0.016, 0.15], [-0.016, 0.03], [0.016, 0.03], [0.016, 0.15]], [[0, 0.015], [0.022, -0.005], [0, -0.025], [-0.022, -0.005], [0, 0.015]],
+    ];
+    const ARM: number[][][] = [
+      [[-0.03, 0.11], [-0.045, 0.07], [-0.05, 0.02], [-0.03, 0.0], [0.03, 0.0], [0.05, 0.03], [0.045, 0.1], [0.025, 0.12]],
+      [[-0.04, 0.03], [-0.05, -0.2], [-0.065, -0.45]], [[0.04, 0.03], [0.055, -0.2], [0.07, -0.45]],
+    ];
+    const lineSet = (set: number[][][]) => { const seg: number[][] = []; let L = 0; for (const pl of set) for (let k = 0; k < pl.length - 1; k++) { const a = pl[k], b = pl[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a[0], a[1], b[0], b[1], L, l]); L += l; } return { seg, L }; };
+    const swordL = lineSet(SWORD), armL = lineSet(ARM);
+    function along(set: { seg: number[][]; L: number }, f: number): [number, number] {
+      const want = f * set.L; let lo = 0, hi = set.seg.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (set.seg[m][4] <= want) lo = m; else hi = m - 1; }
+      const g = set.seg[lo], u = (want - g[4]) / Math.max(1e-6, g[5]);
+      return [g[0] + (g[2] - g[0]) * u, g[1] + (g[3] - g[1]) * u];
+    }
+
     // fills tx..th for agent i; returns stiffness multiplier (0 = the player, followed tightly)
-    let tx = 0, ty = 0, tz = 0, ta = 0, ts = 0, th = 0, wrap = false;
+    let tx = 0, ty = 0, tz = 0, ta = 0, ts = 0, th = 0, wrap = false, tStar = 0, tGold = 0;
+    const starF = new Uint8Array(N), goldF = new Float32Array(N);
+    let fw = 0; // logres: how far into the forest's colour (0 stone and silver, 1 the enchanted wood)
     const lt = () => clamp((t - 0.3) / 0.4); // progress while the act's text is pinned
     function target(i: number, a: number, tm: number, P: number, G: number) {
       const s = sens[i];
-      tz = z0[i] * 0.6; wrap = false;
+      tz = z0[i] * 0.6; wrap = false; tStar = 0; tGold = 0;
       switch (a) {
         case 0: {
           if (LOGRES) {
@@ -942,6 +1052,7 @@ void main(){
           return 1.1;
         }
         case 3: {
+          if (LOGRES) return forest(i, tm, 0.55, 0); // the edge of the wood: the stones give way to trunks
           const j = cl[i], ang = cTheta[j] + tm * 0.025;
           const cx = scx + Math.cos(ang) * sR * 0.62, cy = scy + Math.sin(ang) * sR * 0.54;
           const r = cRad[j] * sR, rot = tm * 0.12 * (0.5 + s) * (j % 2 ? 1 : -1), c = Math.cos(rot), sn = Math.sin(rot);
@@ -950,6 +1061,14 @@ void main(){
           ta = (0.26 + 0.22 * br[i]); ts = 2.4 + (z0[i] + 1) * 0.7; th = 0.05 + s * 0.5; return 1;
         }
         case 4: {
+          if (LOGRES) {
+            // the record: the rings of a great tree, a year in each, read by a sweep going round
+            const nR = 16, k = i % nR, ang = ph[i], ring = sR * (0.05 + 0.056 * k) * (1 + 0.045 * Math.sin(ang * 3 + k) + 0.025 * Math.sin(ang * 7 + k * 2));
+            tx = scx + Math.cos(ang) * ring; ty = scy + Math.sin(ang) * ring * 0.94; tz = 0;
+            const sweep = lt() * Math.PI * 2, a0 = ((Math.PI / 2 - ang) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2);
+            const read = a0 < sweep ? 1 : 0, edge = Math.exp(-(((a0 - sweep) / 0.06) ** 2)), bark = k === nR - 1 ? 1 : 0;
+            ta = (0.12 + 0.24 * read + 0.6 * edge + 0.18 * bark) * br[i]; ts = 2.2 + 1.6 * edge; th = read ? 0.3 + 0.45 * s : 0.25; return 1.2;
+          }
           const wd = sR * (wide ? 1.85 : 1.8), hd = sR * (wide ? 1.3 : 1.5);
           const cols = Math.round(Math.sqrt((N * wd) / hd)), rows = Math.ceil(N / cols);
           const r = rankL[i], cI = r % cols, rI = Math.floor(r / cols);
@@ -961,6 +1080,7 @@ void main(){
           th = rec ? 0.04 + s * 0.96 : 0.38; return 1.3;
         }
         case 5: {
+          if (LOGRES) return forest(i, tm, 1, G); // Brocéliande: the whole wood, its light falling harder as the pressure rises
           const j = cl[i];
           const cx = scx + sR * 0.55 * Math.sin(tm * 0.11 * (1 + j * 0.13) + cTheta[j]);
           const cy = scy + sR * 0.42 * Math.sin(tm * 0.09 * (1 + j * 0.07) + cTheta[j] * 1.7);
@@ -971,6 +1091,16 @@ void main(){
           ta = 0.28 + 0.22 * br[i] + 0.2 * G * s; ts = 2.4 + (z0[i] + 1) * 0.7 + G * s * 1.2; th = 0.05 + G * s * 1.0; return 1;
         }
         case 6: {
+          if (LOGRES) {
+            const q = i % 20;
+            if (q < 4) { // the white stag, waiting at the end of the paths
+              const sc = wide ? 0.34 : 0.24, sxx = wide ? A * 0.62 : A * 0.2, syy = wide ? 0.12 : 0.5, [lx, ly] = stagAt(rankH[i]);
+              const show = sstep(0.15, 0.55, lt());
+              tx = sxx + lx * sc + gx[i] * 0.0012; ty = syy + ly * sc + gy[i] * 0.0012; tz = 0;
+              ta = 0.6 * show * br[i]; ts = 2.1; th = 0.99; return 1.4;
+            }
+            if (q < 12) return forest(i, tm, 0.32, 0); // the wood around, fainter
+          }
           const x0 = wide ? scx - sR * 1.0 : -A * 0.94, x1 = wide ? A * 0.86 : A * 0.94;
           const u = (ph[i] / (Math.PI * 2) + tm * 0.045 * (0.7 + 0.6 * br[i])) % 1;
           const L = leaf[i], b0 = L & 4 ? 1 : -1, b1 = L & 2 ? 1 : -1, b2 = L & 1 ? 1 : -1;
@@ -984,6 +1114,11 @@ void main(){
           th = 0.38 * (1 - split) + split * (0.22 + p * 2.3); return 2.2;
         }
         case 8: case 10: {
+          if (LOGRES) { // mist over still water
+            const puff = i % 9 === 0;
+            tx = sx[i] * A * 1.1 + 0.12 * Math.sin(tm * 0.03 + ph[i]); ty = sy[i] * 1.04 + 0.05 * Math.cos(tm * 0.04 + sx[i] * 2);
+            ta = puff ? 0.016 * br[i] : 0.035 * br[i]; ts = puff ? 50 + 50 * br[i] : 1.8; th = 0.4 + 0.25 * s; return 0.6;
+          }
           // a quiet field behind the lists; the lines are the dots that matter here
           tx = sx[i] * A * 1.05 + 0.1 * Math.sin(tm * 0.1 + sy[i] * 2 + ph[i]); ty = sy[i] * 1.05 + 0.1 * Math.cos(tm * 0.09 + sx[i] * 2);
           ta = 0.07 * br[i]; ts = 2; th = 0.3 + 0.25 * s; return 0.8;
@@ -1090,6 +1225,45 @@ void main(){
           tz = 0; ta = (a === 31 ? 0 : 0.07) * br[i]; ts = 2; th = 0.3 + 0.25 * s; return 0.8;
         }
         default: {
+          if (LOGRES && a === 7) {
+            // the lake: the far shore's trees and their reflection, still water with the moon on it, mist; and as you read,
+            // an arm in white rises from the middle of it holding the sword. The hilt is the one gold on the page.
+            const hy = wide ? -0.3 : -0.34, q = i % 20, rise = sstep(0.12, 0.62, lt());
+            const swX = wide ? A * 0.62 : 0, waterY = wide ? -0.72 : -0.82, sc = wide ? 0.8 : 0.5;
+            tz = 0;
+            if (q < 4) { // the sword
+              const [lx, ly] = along(swordL, rankH[i]), yy = waterY + (ly + 0.06) * sc - (1 - rise) * 0.6 * sc;
+              tx = swX + lx * sc; ty = yy;
+              const blade = ly > 0.155 && Math.abs(lx) < 0.03;
+              if (!blade) tGold = 1;
+              ta = (yy > waterY ? 0.62 : 0) * br[i] * (blade ? 0.9 + 0.3 * Math.sin(tm * 1.5 + ly * 9) : 1); ts = 2.2; th = 0.95; return 2;
+            }
+            if (q < 6) { // the arm, clothed in white
+              const [lx, ly] = along(armL, rankH[i]), yy = waterY + (ly + 0.06) * sc - (1 - rise) * 0.6 * sc;
+              tx = swX + lx * sc; ty = yy; ta = (yy > waterY ? 0.4 : 0) * br[i]; ts = 2; th = 0.85; return 2;
+            }
+            if (q < 7) { // rings spreading on the water where it rose
+              const u = fract(ph[i] / (Math.PI * 2) + tm * 0.12); wrap = u < lastU[i]; lastU[i] = u;
+              const rr = (0.03 + 0.4 * u) * sc;
+              tx = swX + Math.cos(ph[i] * 7) * rr; ty = waterY + Math.sin(ph[i] * 7) * rr * 0.16;
+              ta = 0.32 * rise * (1 - u) * br[i]; ts = 2; th = 0.8; return 1.5;
+            }
+            if (q < 11) { // the far shore: small trees along the horizon, and their reflection below
+              const u = (sx[i] + 1) / 2, x = (u * 2 - 1) * A * 1.06, tree = hsh(Math.floor(u * 40)), hgt = (0.05 + 0.12 * tree) * Math.exp(-(((u * 40) % 1 - 0.5) ** 2) * 6);
+              const up = ((sy[i] + 1) / 2) * hgt, refl = i & 1;
+              tx = x + (refl ? 0.004 * Math.sin(tm * 1.2 + up * 90) : 0); ty = refl ? hy - up * 0.9 : hy + up;
+              ta = (refl ? 0.14 : 0.34) * br[i]; ts = 2.2; th = 0.35 + 0.3 * s; return 1;
+            }
+            if (q < 16) { // the water, the moon's path laid on it
+              const dd = Math.pow((sy[i] + 1) / 2, 1.4), x = sx[i] * A * 1.06 + 0.02 * Math.sin(tm * 0.2 + ph[i]);
+              tx = x; ty = hy - 0.01 - dd * (hy + 1.03) + 0.004 * Math.sin(x * 8 + tm * 0.6);
+              const path = Math.exp(-(((x - (wide ? -A * 0.2 : 0)) / (0.05 + 0.14 * dd)) ** 2));
+              ta = (0.07 + 0.5 * path * (0.5 + 0.5 * Math.sin(tm * 2.1 + ph[i] * 5))) * br[i]; ts = 2.2; th = 0.55 + 0.3 * path; return 1;
+            }
+            // mist on the water
+            tx = sx[i] * A * 1.1 + 0.1 * Math.sin(tm * 0.04 + ph[i]); ty = hy - 0.05 + ((sy[i] + 1) / 2) * 0.22;
+            ta = (i % 2 ? 0.024 : 0) * br[i]; ts = 44 + 40 * br[i]; th = 0.45; return 0.6;
+          }
           tx = (rankH[i] * 2 - 1) * A * 1.08;
           ty = (wide ? -0.4 : -0.3) + 0.012 * Math.sin(tx * 5 + tm * 0.6) + gy[i] * 0.0035;
           tz = 0; const fall = 1 - Math.abs(tx) / (A * 1.08);
@@ -1112,6 +1286,7 @@ void main(){
       const cursor = mOn && !snap ? (act === 5 ? 1 : act === 4 ? 0.15 : 0.45) : 0, rad = act === 5 ? 0.32 : 0.22, r2 = rad * rad;
       const flowAmt = act === 5 ? 0.55 : act === 0 || act === 11 ? 0.08 : act === 3 ? 0.25 : 0.12;
       const dec = snap ? 1 : Math.min(1, dt * 2.6);
+      if (LOGRES) { const FW: Record<number, number> = { 3: 0.55, 4: 0.45, 5: 1, 6: 1, 7: 0.3, 8: 0.25, 10: 0.25, 11: 0.65 }; fw += ((FW[act] ?? 0) - fw) * (snap ? 1 : Math.min(1, dt * 1.2)); }
       if (LOGRES && HOME) {
         if (act !== mistAct) { if (mistAct >= 0 && !snap) mistT = tm; mistAct = act; }
         const ma = tm - mistT; mk = sstep(0, 0.3, ma) * (1 - sstep(0.9, 2.6, ma));
@@ -1120,6 +1295,7 @@ void main(){
       let fr = 0;
       for (let i = 0; i < N; i++) {
         const km = target(i, act, tm, P, G);
+        if (LOGRES) { starF[i] = tStar; goldF[i] += (tGold - goldF[i]) * (snap ? 1 : Math.min(1, dt * 3)); }
         if (snap || wrap) { px[i] = tx; py[i] = ty; vx[i] = 0; vy[i] = 0; if (wrap) ca[i] = 0; }
         else if (km === 0) { // the player: tight follow
           const f = Math.min(1, dt * 14); px[i] += (tx - px[i]) * f; py[i] += (ty - py[i]) * f; vx[i] = 0; vy[i] = 0;
@@ -1182,8 +1358,10 @@ void main(){
       }
       col[o4 + 3] = PAINT ? Math.min(0.92, ca[i] * (act >= 7 ? 0.36 : act === 0 ? 1.25 : 0.9) * gDim * (1 + hT[i] * 0.8)) : Math.min(1.6, ca[i] * 1.5 * gDim * (1 + hT[i] * 0.8));
       size[i] = cs[i] * 1.45 * (1 + hT[i] * 0.5);
-      if (LOGRES) { // big agents are mist; on the turn of an act everyone loosens into it
-        soft[i] = i === 0 ? 0 : Math.max(sstep(4.5, 9, cs[i]), mk);
+      if (LOGRES) { // the forest's colour comes in over the stone; the hilt is gold; big agents are mist, starred ones sparkle
+        if (fw > 0.001) { heat2(h, tmpC, 0); col[o4] += (tmpC[0] - col[o4]) * fw; col[o4 + 1] += (tmpC[1] - col[o4 + 1]) * fw; col[o4 + 2] += (tmpC[2] - col[o4 + 2]) * fw; }
+        const g = goldF[i]; if (g > 0.001) { col[o4] += (0.96 - col[o4]) * g; col[o4 + 1] += (0.76 - col[o4 + 1]) * g; col[o4 + 2] += (0.38 - col[o4 + 2]) * g; }
+        soft[i] = i === 0 ? 0 : starF[i] ? 2 : Math.max(sstep(4.5, 9, cs[i]), mk);
         if (mk > 0 && i !== 0) { col[o4 + 3] *= 1 - 0.72 * mk; size[i] *= 1 + 1.5 * mk; }
       }
     }
@@ -1445,3 +1623,45 @@ void main(){
     readScroll();
   }
 </script>
+
+<style is:global>
+  /* Logres: the page dressed for the legend. Fell types (17th-century English printing, revived) for headings, Garamond for
+     reading, inscription capitals for labels, old gold for the accent, a large first letter, an asterism between sections,
+     candlelit edges. The live readouts keep their modern type: measurement running through the old world on purpose. */
+  @font-face{font-family:"IM Fell English";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/im-fell-english-latin-400-normal.woff2) format("woff2")}
+  @font-face{font-family:"IM Fell English";font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/im-fell-english-latin-400-italic.woff2) format("woff2")}
+  @font-face{font-family:"EB Garamond";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/eb-garamond-latin-400-normal.woff2) format("woff2")}
+  @font-face{font-family:"EB Garamond";font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/eb-garamond-latin-400-italic.woff2) format("woff2")}
+  @font-face{font-family:"EB Garamond";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/eb-garamond-latin-500-normal.woff2) format("woff2")}
+  html:has(.t-bg[data-logres]){
+    --accent:#C2A266;--accent-rgb:194,162,102;--accent-hover:#DCC28C;
+    --ink:#0A0B0E;--ink-2:#101217;--ink-3:#161920;--bone:#EEEAE0;--warm:#E4DED0;--body:#B9B4A8;--dim:#8C877C;
+    --disp:"IM Fell English",Georgia,serif;--serif:"IM Fell English",Georgia,serif;
+    --text:"EB Garamond",Georgia,serif;--caps:"EB Garamond",Georgia,serif;--mono:"EB Garamond",Georgia,serif;
+  }
+  html:has(.t-bg[data-logres]) body{font-size:19px;line-height:1.6}
+  html:has(.t-bg[data-logres]) :is(.h1,.t-h1){font-weight:400;letter-spacing:0;color:#F2ECDD}
+  html:has(.t-bg[data-logres]) .t-belief{font-style:italic}
+  html:has(.t-bg[data-logres]) .t-h2{letter-spacing:0}
+  /* labels as inscriptions: spaced Roman capitals, a touch larger than the mono they replace */
+  html:has(.t-bg[data-logres]) :is(.t-eye,.f-eyebrow,.enav-link,.t-cue,.slit,.t-rail li,.credit time){font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:13px;letter-spacing:.32em}
+  html:has(.t-bg[data-logres]) .enav-link{font-size:12px;letter-spacing:.34em}
+  /* the readouts stay modern */
+  html:has(.t-bg[data-logres]) .t-hud{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  /* the rail counts in Roman numerals */
+  html:has(.t-bg[data-logres]) .t-rail li span::before{font-family:"IM Fell English",Georgia,serif;letter-spacing:.1em;margin-right:.7em}
+  html:has(.t-bg[data-logres]) .t-rail li[data-a="1"] span::before{content:"I"}
+  html:has(.t-bg[data-logres]) .t-rail li[data-a="2"] span::before{content:"II"}
+  html:has(.t-bg[data-logres]) .t-rail li[data-a="3"] span::before{content:"III"}
+  html:has(.t-bg[data-logres]) .t-rail li[data-a="4"] span::before{content:"IV"}
+  html:has(.t-bg[data-logres]) .t-rail li[data-a="5"] span::before{content:"V"}
+  html:has(.t-bg[data-logres]) .t-rail li[data-a="6"] span::before{content:"VI"}
+  /* a large first letter on each section's opening paragraph */
+  html:has(.t-bg[data-logres]) .t-card .t-h2 + p::first-letter{float:left;font:400 3.6em/.78 "IM Fell English",Georgia,serif;color:var(--accent);padding:.08em .1em 0 0}
+  /* an asterism between the sections after the story */
+  html:has(.t-bg[data-logres]) .t-after{position:relative}
+  html:has(.t-bg[data-logres]) .t-after::before{content:"⁂";position:absolute;top:22px;left:50%;transform:translateX(-50%);font:400 22px/1 "IM Fell English",Georgia,serif;color:rgba(var(--accent-rgb),.7);z-index:2}
+  /* candlelit edges, and the dark of the page in the colour of the night */
+  html:has(.t-bg[data-logres]) .t-bg .t-grain{box-shadow:inset 0 0 280px 110px rgba(3,4,6,.72)}
+  html:has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
+</style>
