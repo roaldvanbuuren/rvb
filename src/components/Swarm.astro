@@ -103,7 +103,7 @@ const home = page === 'home';
   /* logres: Tintagel itself, under the particles (screened, so the swarm's light adds to it), fading as you walk in.
      Its crop must match tintCover() in the script: cover, 62% across on wide screens, 70% on tall ones. */
   .t-castle{position:absolute;inset:0;background:url(/img/logres-tintagel.webp) 62% 50%/cover no-repeat;mix-blend-mode:screen;
-    opacity:calc(.85 - var(--hz,0) * 1.5);pointer-events:none;
+    opacity:calc(.62 - var(--hz,0) * 1.1);pointer-events:none;filter:blur(2.2px) saturate(.6) brightness(.95);transform:scale(1.02);
     -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.4) 30%,#000 56%);mask-image:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.4) 30%,#000 56%)}
   @media (max-aspect-ratio:23/20){.t-castle{background-image:url(/img/logres-tintagel-s.webp);background-position:70% 50%;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.35) 45%,#000 75%);mask-image:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.35) 45%,#000 75%)}}
   .t-bg[data-logres] .t-shade{background:linear-gradient(90deg,rgba(7,8,11,.88) 0%,rgba(7,8,11,.66) 28%,rgba(7,8,11,.14) 50%,rgba(7,8,11,0) 62%)}
@@ -977,7 +977,7 @@ void main(){
               const k = (Math.floor(i / 20) * 5 + q) % nE, [ex, ey] = tintCover(TINT_EDGE[k * 2], TINT_EDGE[k * 2 + 1]);
               rx = ex + 0.0015 * Math.sin(tm * 0.9 + ph[i]); ry = ey + 0.0015 * Math.cos(tm * 0.8 + ph[i]);
               const castle = TINT_EDGE[k * 2 + 1] < 0.52 && TINT_EDGE[k * 2] > 0.26;
-              ra = (castle ? 0.75 : 0.45) * br[i] * (0.7 + 0.3 * Math.sin(tm * (0.6 + s) + ph[i] * 3)); rs = castle ? 2.4 : 2.1; rh = castle ? 0.5 + 0.1 * s : 0.3 + 0.12 * s;
+              ra = (castle ? 0.95 : 0.55) * br[i] * (0.7 + 0.3 * Math.sin(tm * (0.6 + s) + ph[i] * 3)); rs = castle ? 2.5 : 2.2; rh = castle ? 0.5 + 0.1 * s : 0.3 + 0.12 * s;
             } else if (q < 7) { // spray off the rocks below, rising and blown away
               const k = (Math.floor(i / 20) * 7 + q) % nE; let su = TINT_EDGE[k * 2], sv = TINT_EDGE[k * 2 + 1];
               if (sv < 0.45 || su > 0.48) { su = 0.08 + 0.36 * fract(ph[i] * 0.7); sv = 0.5 + 0.45 * fract(ph[i] * 1.3); }
@@ -989,7 +989,7 @@ void main(){
               const e = (sy[i] + 1) / 2;
               rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]);
               ry = -1.02 + e * e * 0.4 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
-              ra = (wide ? 0.04 : 0.03) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
+              ra = (wide ? 0.06 : 0.045) * br[i] * (1 - e * 0.6); rs = 36 + 40 * br[i]; rh = 0.4 + 0.2 * s;
             } else { // fire: embers from the braziers, carried up and off to the right by the wind
               const tot = TINT_FIRE.reduce((t, f) => t + f[2], 0); let pick = fract(ph[i] * 7.31) * tot, f = TINT_FIRE[0];
               for (const g of TINT_FIRE) { pick -= g[2]; if (pick <= 0) { f = g; break; } }
