@@ -892,13 +892,13 @@ void main(){
     }
 
     // fills tx..th for agent i; returns stiffness multiplier (0 = the player, followed tightly)
-    let tx = 0, ty = 0, tz = 0, ta = 0, ts = 0, th = 0, wrap = false, tStar = 0, tGold = 0;
-    const starF = new Uint8Array(N), goldF = new Float32Array(N);
+    let tx = 0, ty = 0, tz = 0, ta = 0, ts = 0, th = 0, wrap = false, tStar = 0, tGold = 0, tFor = 0;
+    const starF = new Uint8Array(N), goldF = new Float32Array(N), forF = new Float32Array(N);
     let fw = 0; // logres: how far into the forest's colour (0 stone and silver, 1 the enchanted wood)
     const lt = () => clamp((t - 0.3) / 0.4); // progress while the act's text is pinned
     function target(i: number, a: number, tm: number, P: number, G: number) {
       const s = sens[i];
-      tz = z0[i] * 0.6; wrap = false; tStar = 0; tGold = 0;
+      tz = z0[i] * 0.6; wrap = false; tStar = 0; tGold = 0; tFor = 0;
       switch (a) {
         case 0: {
           if (LOGRES) {
@@ -907,7 +907,53 @@ void main(){
             const imgW = Math.max(2 * A * 1.04, 2.1), imgH = Math.min(imgW / 3.3, 1.05), x0 = wide ? -imgW / 2 : -imgW * 0.42, base = -1.02;
             tintTable(imgW, imgH);
             const z = hz, sink = z * 0.6, zs = sstep(0.1, 0.75, z);
-            const seaY = base + SEA * imgH, moonX = wide ? A * 0.74 : A * 0.55, moonY = wide ? 0.7 : 0.74;
+            const seaY = base + SEA * imgH, moonX = wide ? A * 0.56 : 0, moonY = wide ? 0.3 : 0.9;
+            if (i % 20 >= 10 && i !== 0) {
+              // the doorway into the wood: two great trees at the edges of the screen, their branches arching overhead in
+              // glitter, light falling from the arch, undergrowth in the near corners. Tintagel is what you see through it.
+              // Scrolling walks you in: the doorway opens past you and the wood's light rushes by.
+              const k0 = i % 20 - 10, k = k0 === 0 ? 0 : k0 === 1 ? 1 : k0 < 8 ? 2 : k0 === 8 ? 5 : 6, side = i & 1 ? 1 : -1, s2 = sens[i];
+              const tX = side * A * (wide ? 0.88 : 0.95), tw = wide ? 0.2 : 0.1, archY = wide ? 0.84 : 0.9;
+              let fx: number, fy: number, fa: number, fs: number, fh: number, ret = 1;
+              tFor = 1;
+              if (k === 0) { // the trunk: two edges, leaning in toward the top, with a few lines of bark between them
+                const v = (sy[i] + 1) / 2, e = ((i >> 1) % 4) - 1.5, lean = -side * 0.08 * v * v;
+                fx = tX + lean + (e / 1.5) * tw * 0.5 * (1 - 0.25 * v) + (Math.abs(e) < 1 ? Math.sin(v * 30 + e * 3) * 0.006 : 0); fy = -1.05 + v * 2.05;
+                const flare = 1 + 0.9 * Math.pow(1 - v, 6); fx = tX + lean + (e / 1.5) * tw * 0.5 * (1 - 0.25 * v) * flare + (Math.abs(e) < 1 ? Math.sin(v * 30 + e * 3) * 0.008 : 0);
+                fa = (Math.abs(e) > 1 ? 0.8 : 0.24) * br[i]; fs = 2.4; fh = 0.5 + 0.1 * s2;
+              } else if (k === 1) { // branches arching inward overhead
+                const u = (sx[i] + 1) / 2, b = Math.floor(hsh(i * 0.37) * 5), v0 = 0.55 + 0.09 * b;
+                const x0b = tX - side * 0.08 * v0 * v0, y0b = -1.05 + v0 * 2.05, reach = A * (0.45 + 0.4 * hsh(b + side * 7));
+                fx = x0b - side * reach * u; fy = y0b + (archY + 0.06 * (b - 2) - y0b) * Math.sin(u * Math.PI * 0.6) - 0.1 * u * u;
+                fa = 0.4 * br[i] * (1 - 0.6 * u); fs = 2; fh = 0.45 + 0.1 * s2;
+              } else if (k < 5) { // the canopy: heavy clumps down each side of the doorway, thinning as they arch over the top
+                const u = (sx[i] + 1) / 2;
+                let cx: number, cy: number, rad: number, dens: number;
+                if (u < 0.5) { const f = u / 0.5; cx = tX - side * (0.12 + 0.2 * Math.sin(f * 2.6)) * (wide ? 1 : 0.6); cy = 0.05 + f * (archY - 0.05); rad = 0.13; dens = 1; }
+                else { const f = (u - 0.5) / 0.5; cx = tX - side * (0.32 + A * 0.62 * f) * (wide ? 1 : 0.8); cy = archY + 0.04 * Math.sin(f * 7 + side) - 0.05 * f; rad = 0.1 * (1 - 0.5 * f); dens = 1 - 0.75 * f; }
+                const c = Math.floor(hsh(i * 1.7) * 7), ox = (hsh(c + side * 3.3 + Math.floor(u * 12)) - 0.5) * rad * 1.2;
+                fx = cx + ox + gx[i] * rad * 0.45 + 0.004 * Math.sin(tm * 0.8 + ph[i]); fy = cy + gy[i] * rad * 0.4 + 0.004 * Math.cos(tm * 0.7 + ph[i]);
+                const white = i % 17 === 0;
+                fa = (white ? 0.8 : 0.34 + 0.22 * br[i]) * dens * (0.8 + 0.2 * Math.sin(tm * 2 + ph[i] * 4)); fs = white ? 2.9 : 2.6;
+                fh = white ? 0.97 : 0.34 + 0.5 * s2;
+                if (i % 15 === 0) { fa = 0.05 * dens * br[i]; fs = 28 + 22 * br[i]; fh = 0.5; } // the soft light inside the leaves
+                if (i % 29 === 0) { tStar = 1; fa = 0.6 * br[i] * (0.5 + 0.5 * Math.sin(tm * (0.8 + s2) + ph[i] * 3)); fs = 10 + 8 * br[i]; }
+              } else if (k === 5) { // light falling from under the arch
+                const u0 = Math.pow((sx[i] + 1) / 2, 1.3), cx = tX - side * (0.15 + A * 0.75 * u0) * (wide ? 1 : 0.7), len = 0.3 + 0.4 * hsh(i * 0.11);
+                const u = fract(ph[i] / (Math.PI * 2) + tm * (0.04 + 0.06 * s2));
+                wrap = u < lastU[i]; lastU[i] = u;
+                fx = cx + gx[i] * 0.02; fy = archY - 0.1 - u0 * 0.0 - u * len - (1 - u0) * 0.25 * hsh(i * 0.7);
+                fa = 0.4 * (1 - u) * (1 - u) * sstep(0, 0.06, u) * br[i] * (1 - 0.7 * u0); fs = 2; fh = 0.62 + 0.2 * s2; ret = 1.5;
+              } else { // undergrowth in the near corners
+                const u = (sx[i] + 1) / 2;
+                fx = side * A * (0.62 + 0.45 * u) + gx[i] * 0.03; fy = -1.02 + Math.abs(gy[i]) * 0.09 * (1.2 - u * 0.4) + 0.004 * Math.sin(tm + ph[i]);
+                fa = (0.26 + 0.2 * br[i]) * (i % 13 === 0 ? 2.2 : 1); fs = 2.4; fh = i % 13 === 0 ? 0.95 : 0.3 + 0.4 * s2;
+              }
+              // walking in: everything moves outward from the middle and grows, then is gone past you
+              const fz = sstep(0.04, 0.85, hz), grow = 1 + 1.6 * fz * fz;
+              tx = fx * grow; ty = (fy - 0.1) * grow + 0.1; tz = 0;
+              ta = fa * (1 - sstep(0.55, 1, hz)); ts = fs * (1 + 0.8 * fz); th = fh; return ret;
+            }
             const q = i % 10;
             let rx: number, ry: number, ra: number, rs: number, rh: number;
             if (q < 4) { // the outline
@@ -947,7 +993,8 @@ void main(){
             const mxp = sx[i] * A * 1.08 + 0.1 * Math.sin(tm * 0.05 + ph[i]), myp = sy[i] * 1.04 + 0.08 * Math.cos(tm * 0.04 + sx[i] * 3);
             tx = rx + (mxp - rx) * zs; ty = ry + (myp - ry) * zs;
             const puff = i % 6 === 0;
-            ta = ra * (1 - zs) + (puff ? 0.022 * br[i] : 0) * zs; ts = rs * (1 - zs) + (puff ? 56 + 60 * br[i] : 3) * zs; th = rh * (1 - zs) + (0.35 + 0.15 * s) * zs;
+            const out = 1 - sstep(0, 0.35, zs); // the scene's brightness goes first, then the fog grows
+            ta = ra * out + (puff ? (small ? 0.02 : 0.011) * br[i] : 0) * zs; ts = rs * out + (puff ? 56 + 60 * br[i] : 3) * (1 - out); th = rh * (1 - zs) + (0.35 + 0.15 * s) * zs;
             return 0.6;
           }
           // the Alps at dusk: the image spans the width (wider than the screen on phones, centred on the peak) and
@@ -1295,7 +1342,7 @@ void main(){
       let fr = 0;
       for (let i = 0; i < N; i++) {
         const km = target(i, act, tm, P, G);
-        if (LOGRES) { starF[i] = tStar; goldF[i] += (tGold - goldF[i]) * (snap ? 1 : Math.min(1, dt * 3)); }
+        if (LOGRES) { starF[i] = tStar; const e = snap ? 1 : Math.min(1, dt * 3); goldF[i] += (tGold - goldF[i]) * e; forF[i] += (tFor - forF[i]) * e; }
         if (snap || wrap) { px[i] = tx; py[i] = ty; vx[i] = 0; vy[i] = 0; if (wrap) ca[i] = 0; }
         else if (km === 0) { // the player: tight follow
           const f = Math.min(1, dt * 14); px[i] += (tx - px[i]) * f; py[i] += (ty - py[i]) * f; vx[i] = 0; vy[i] = 0;
@@ -1359,7 +1406,8 @@ void main(){
       col[o4 + 3] = PAINT ? Math.min(0.92, ca[i] * (act >= 7 ? 0.36 : act === 0 ? 1.25 : 0.9) * gDim * (1 + hT[i] * 0.8)) : Math.min(1.6, ca[i] * 1.5 * gDim * (1 + hT[i] * 0.8));
       size[i] = cs[i] * 1.45 * (1 + hT[i] * 0.5);
       if (LOGRES) { // the forest's colour comes in over the stone; the hilt is gold; big agents are mist, starred ones sparkle
-        if (fw > 0.001) { heat2(h, tmpC, 0); col[o4] += (tmpC[0] - col[o4]) * fw; col[o4 + 1] += (tmpC[1] - col[o4 + 1]) * fw; col[o4 + 2] += (tmpC[2] - col[o4 + 2]) * fw; }
+        const fwi = Math.max(fw, forF[i]);
+        if (fwi > 0.001) { heat2(h, tmpC, 0); col[o4] += (tmpC[0] - col[o4]) * fwi; col[o4 + 1] += (tmpC[1] - col[o4 + 1]) * fwi; col[o4 + 2] += (tmpC[2] - col[o4 + 2]) * fwi; }
         const g = goldF[i]; if (g > 0.001) { col[o4] += (0.96 - col[o4]) * g; col[o4 + 1] += (0.76 - col[o4 + 1]) * g; col[o4 + 2] += (0.38 - col[o4 + 2]) * g; }
         soft[i] = i === 0 ? 0 : starF[i] ? 2 : Math.max(sstep(4.5, 9, cs[i]), mk);
         if (mk > 0 && i !== 0) { col[o4 + 3] *= 1 - 0.72 * mk; size[i] *= 1 + 1.5 * mk; }
