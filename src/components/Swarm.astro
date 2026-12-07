@@ -41,7 +41,6 @@ const home = page === 'home';
   <canvas id="swarm"></canvas>
   {home && <div class="t-sky"></div>}
   {home && paint && <div class="t-scrim"></div>}
-  {home && logres && <div class="t-castle"></div>}
   <div class="t-shade"></div>
   <div class="t-grain"></div>
 </div>
@@ -100,12 +99,6 @@ const home = page === 'home';
   /* logres: a cold night, no dusk; the mist is the light */
   .t-bg[data-logres]{background:#08090C}
   .t-bg[data-logres] .t-sky{display:none}
-  /* logres: the Tintagel picture the swarm traces, only just showing through (screened under the particles, blurred,
-     faded under the words, gone as you walk in). Its crop must match tintCover() in the script. */
-  .t-castle{position:absolute;inset:0;background:url(/img/logres-tintagel.webp) 62% 50%/cover no-repeat;mix-blend-mode:screen;
-    opacity:calc(.22 - var(--hz,0) * .45);filter:blur(1.5px) saturate(.6);pointer-events:none;
-    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.45) 30%,#000 56%);mask-image:linear-gradient(90deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.45) 30%,#000 56%)}
-  @media (max-aspect-ratio:23/20){.t-castle{background-image:url(/img/logres-tintagel-s.webp);background-position:70% 50%;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.3) 0%,rgba(0,0,0,.4) 45%,#000 75%);mask-image:linear-gradient(180deg,rgba(0,0,0,.3) 0%,rgba(0,0,0,.4) 45%,#000 75%)}}
   .t-bg[data-logres] .t-shade{background:linear-gradient(90deg,rgba(7,8,11,.88) 0%,rgba(7,8,11,.66) 28%,rgba(7,8,11,.14) 50%,rgba(7,8,11,0) 62%)}
   /* a dark wash under the hero's words; it lifts as you scroll into the stars */
   .t-scrim{position:absolute;inset:0;pointer-events:none;opacity:calc(1 - var(--hz, 0) * 1.4);transition:opacity .4s ease;
@@ -143,9 +136,8 @@ const home = page === 'home';
 </style>
 
 <script>
-  import { TINT_EDGE, TINT_FIRE } from '../lib/tintagel-points';
   // the build this script came from, on the page for debugging (and so a new build always gets a new file name)
-  document.documentElement.dataset.swarm = '2026-12-07-logres-3';
+  document.documentElement.dataset.swarm = '2026-12-07-logres-4';
   const root = document.documentElement;
   const bg = document.querySelector<HTMLElement>('.t-bg');
   const canvas = document.querySelector<HTMLCanvasElement>('#swarm');
@@ -862,13 +854,6 @@ void main(){
       ta = (spk ? 0.55 : 0.12) * br[i] * amt * (0.55 + 0.45 * Math.sin(tm * (0.8 + s) + ph[i] * 3)); ts = spk ? 9 + 8 * br[i] : 1.8; th = 0.9 + 0.1 * s; return 0.8;
     }
 
-    // logres: where a point of the Tintagel picture lands on screen, cropped exactly as the CSS crops it (cover; 62% across
-    // on wide screens, 70% on tall ones; centred vertically)
-    const TIA = 2720 / 1536;
-    function tintCover(u: number, v: number): [number, number] {
-      const iw = Math.max(W, H * TIA), ih = iw / TIA, px = wide ? 0.62 : 0.7;
-      return [wx((W - iw) * px + u * iw), wy((H - ih) * 0.5 + v * ih)];
-    }
     // the white stag, in fine line: body and legs (facing left), the far legs, and two branched antlers
     const STAG: number[][][] = [
       [[-0.62, 0.38], [-0.6, 0.33], [-0.5, 0.3], [-0.4, 0.2], [-0.36, 0.02], [-0.34, -0.45], [-0.33, -0.52], [-0.29, -0.52], [-0.28, -0.1], [0.05, -0.12], [0.22, -0.1], [0.24, -0.5], [0.25, -0.56], [0.3, -0.56], [0.33, -0.3], [0.36, -0.1], [0.4, 0.1], [0.45, 0.17], [0.3, 0.22], [-0.05, 0.2], [-0.25, 0.26], [-0.33, 0.4], [-0.42, 0.5], [-0.36, 0.61], [-0.44, 0.55], [-0.52, 0.48], [-0.62, 0.38]],
@@ -924,12 +909,12 @@ void main(){
             const imgW = Math.max(2 * A * 1.04, 2.1), imgH = Math.min(imgW / 3.3, 1.05), x0 = wide ? -imgW / 2 : -imgW * 0.42, base = -1.02;
             tintTable(imgW, imgH);
             const z = hz, sink = 0, zs = sstep(0.1, 0.75, z); // the picture doesn't move, so neither do its traces
-            const seaY = base + SEA * imgH, moonX = wide ? A * 0.2 : A * 0.5, moonY = wide ? 0.68 : 0.88;
-            if (i % 20 >= 14 && i !== 0) {
+            const moonX = wide ? A * 0.3 : A * 0.35, moonY = wide ? 0.55 : 0.82;
+            if (i % 20 >= 10 && i !== 0) {
               // the doorway into the wood: two great trees at the edges of the screen, their branches arching overhead in
               // glitter, light falling from the arch, undergrowth in the near corners. Tintagel is what you see through it.
               // Scrolling walks you in: the doorway opens past you and the wood's light rushes by.
-              const k0 = i % 20 - 14, k = k0 === 0 ? 0 : k0 === 1 ? 1 : k0 < 4 ? 2 : k0 === 4 ? 5 : 6, side = i & 1 ? 1 : -1, s2 = sens[i];
+              const k0 = i % 20 - 10, k = k0 === 0 ? 0 : k0 === 1 ? 1 : k0 < 7 ? 2 : k0 < 9 ? 5 : 6, side = i & 1 ? 1 : -1, s2 = sens[i];
               const tX = side * A * (wide ? (side > 0 ? 0.98 : 0.9) : 0.97), tw = wide ? 0.2 : 0.1, archY = wide ? 0.84 : 0.9;
               let fx: number, fy: number, fa: number, fs: number, fh: number, ret = 1;
               tFor = 1;
@@ -973,31 +958,23 @@ void main(){
             }
             const q = i % 20;
             let rx: number, ry: number, ra: number, rs: number, rh: number;
-            // Tintagel, drawn by the swarm alone from a picture that is never shown: its battlements, keep, cliffs and sea stacks,
-            // spray coming off the rocks, embers rising from its braziers into the wind, and mist low on the water
-            const nE = TINT_EDGE.length / 2;
-            if (q < 11) { // on the picture's contours, each agent its own point
-              const k = (Math.floor(i / 20) * 11 + q) % nE, [ex, ey] = tintCover(TINT_EDGE[k * 2], TINT_EDGE[k * 2 + 1]);
-              rx = ex + 0.0015 * Math.sin(tm * 0.9 + ph[i]); ry = ey + 0.0015 * Math.cos(tm * 0.8 + ph[i]);
-              const castle = TINT_EDGE[k * 2 + 1] < 0.52 && TINT_EDGE[k * 2] > 0.26;
-              ra = (castle ? 0.8 : 0.6) * br[i] * (0.72 + 0.28 * Math.sin(tm * (0.6 + s) + ph[i] * 3)); rs = 2.3; rh = castle ? 0.5 + 0.1 * s : 0.3 + 0.12 * s;
-            } else if (q === 11) { // mist low on the water, drifting
+            // through the doorway: the wood going on into the dark, mist on the ground, a moon behind haze, a few stars
+            if (q < 6) { forest(i, tm, 0.38, 0.15); rx = tx; ry = ty; ra = ta; rs = ts; rh = th; }
+            else if (q < 8) { // mist on the forest floor, drifting
               const e = (sy[i] + 1) / 2;
               rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]);
-              ry = -1.02 + e * e * 0.4 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
-              ra = (wide ? 0.03 : 0.022) * br[i] * (1 - e * 0.6); rs = 36 + 40 * br[i]; rh = 0.4 + 0.2 * s;
-            } else { // fire: embers from the braziers, carried up and off to the right by the wind
-              const tot = TINT_FIRE.reduce((t, f) => t + f[2], 0); let pick = fract(ph[i] * 7.31) * tot, f = TINT_FIRE[0];
-              for (const g of TINT_FIRE) { pick -= g[2]; if (pick <= 0) { f = g; break; } }
-              const [fx0, fy0] = tintCover(f[0], f[1]), u = fract(ph[i] / (Math.PI * 2) + tm * (0.16 + 0.24 * s));
-              wrap = u < lastU[i]; lastU[i] = u;
-              const fl = 0.7 + 0.3 * Math.sin(tm * (6 + 4 * s) + ph[i] * 5);
-              rx = fx0 + u * 0.18 * (0.5 + s) + Math.sin(tm * 2.7 + ph[i]) * 0.012 * u; ry = fy0 + u * 0.32;
-              ra = 0.5 * (1 - u) * (1 - u) * fl * br[i] * sstep(0, 0.04, u); rs = 1.9; rh = 0.9; tGold = 1;
+              ry = -1.02 + e * e * 0.45 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
+              ra = (wide ? 0.035 : 0.026) * br[i] * (1 - e * 0.6); rs = 36 + 40 * br[i]; rh = 0.45 + 0.2 * s;
+            } else if (i % 40 === 8) { // the moon, behind haze
+              rx = moonX + udx[i] * 0.045; ry = moonY + udy[i] * 0.045;
+              ra = (0.2 + 0.14 * (1 - Math.hypot(udx[i], udy[i]))) * br[i]; rs = 2.6; rh = 0.62 + 0.08 * s;
+            } else { // a few faint stars
+              rx = sx[i] * A * 1.02; ry = -0.05 + ((sy[i] + 1) / 2) * 1.05;
+              ra = 0.08 * br[i] * (0.5 + 0.5 * Math.sin(tm * 1.3 + ph[i] * 3)); rs = 1.8; rh = 0.7;
             }
             ry -= sink;
             tz = 0;
-            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 11 ? 1 : 0.8; }
+            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 6 ? 1 : 0.8; }
             if (i === 0) { const g = stage(1), e = sstep(0.35, 1, z); tx = rx + (g[0] - rx) * e; ty = ry + (g[1] - ry) * e; ta = ra + (1 - ra) * e; ts = rs + 18 * e; th = rh + (0.1 - rh) * e; return 3; }
             // into the mist: everything loosens into a slow fog filling the screen
             const mxp = sx[i] * A * 1.08 + 0.1 * Math.sin(tm * 0.05 + ph[i]), myp = sy[i] * 1.04 + 0.08 * Math.cos(tm * 0.04 + sx[i] * 3);
@@ -1343,7 +1320,7 @@ void main(){
       const cursor = mOn && !snap ? (act === 5 ? 1 : act === 4 ? 0.15 : 0.45) : 0, rad = act === 5 ? 0.32 : 0.22, r2 = rad * rad;
       const flowAmt = act === 5 ? 0.55 : act === 0 || act === 11 ? 0.08 : act === 3 ? 0.25 : 0.12;
       const dec = snap ? 1 : Math.min(1, dt * 2.6);
-      if (LOGRES) { const FW: Record<number, number> = { 3: 0.55, 4: 0.45, 5: 1, 6: 1, 7: 0.3, 8: 0.25, 10: 0.25, 11: 0.65 }; fw += ((FW[act] ?? 0) - fw) * (snap ? 1 : Math.min(1, dt * 1.2)); }
+      if (LOGRES) { const FW: Record<number, number> = { 0: 0.85, 3: 0.55, 4: 0.45, 5: 1, 6: 1, 7: 0.3, 8: 0.25, 10: 0.25, 11: 0.65 }; fw += ((FW[act] ?? 0) - fw) * (snap ? 1 : Math.min(1, dt * 1.2)); }
       if (LOGRES && HOME) {
         if (act !== mistAct) { if (mistAct >= 0 && !snap) mistT = tm; mistAct = act; }
         const ma = tm - mistT; mk = sstep(0, 0.3, ma) * (1 - sstep(0.9, 2.6, ma));
