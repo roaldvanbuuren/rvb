@@ -144,7 +144,8 @@ const home = page === 'home';
 
 <script>
   import { TINT_EDGE, TINT_FIRE } from '../lib/tintagel-points';
-  // (build note: the swarm script's file name is its content hash; a change here gives it a fresh name on the CDN)
+  // the build this script came from, on the page for debugging (and so a new build always gets a new file name)
+  document.documentElement.dataset.swarm = '2026-12-07-logres-3';
   const root = document.documentElement;
   const bg = document.querySelector<HTMLElement>('.t-bg');
   const canvas = document.querySelector<HTMLCanvasElement>('#swarm');
