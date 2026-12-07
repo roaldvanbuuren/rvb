@@ -33,11 +33,11 @@
 // being repainted. Pressure is turbulence: calm lays long level strokes, pressure winds the field into Van Gogh's
 // eddies and turns the strokes from Prussian blue through lemon to chrome yellow. A few thousand free strokes paint
 // the sky between the agents. The canvas is lit as impasto when it is shown.
-interface Props { page?: 'home' | 'journal' | 'article' | 'press' | 'work' | 'story' | 'projects' | 'lost'; paint?: boolean }
-const { page = 'home', paint = false } = Astro.props;
+interface Props { page?: 'home' | 'journal' | 'article' | 'press' | 'work' | 'story' | 'projects' | 'lost'; paint?: boolean; logres?: boolean }
+const { page = 'home', paint = false, logres = false } = Astro.props;
 const home = page === 'home';
 ---
-<div class="t-bg" aria-hidden="true" data-page={page} data-paint={paint ? '1' : undefined}>
+<div class="t-bg" aria-hidden="true" data-page={page} data-paint={paint ? '1' : undefined} data-logres={logres ? '1' : undefined}>
   <canvas id="swarm"></canvas>
   {home && <div class="t-sky"></div>}
   {home && paint && <div class="t-scrim"></div>}
@@ -96,6 +96,10 @@ const home = page === 'home';
   /* paint: the canvas paints its own sky, on night blue */
   .t-bg[data-paint]{background:#101830}
   .t-bg[data-paint] .t-sky{display:none}
+  /* logres: a cold night, no dusk; the mist is the light */
+  .t-bg[data-logres]{background:#08090C}
+  .t-bg[data-logres] .t-sky{display:none}
+  .t-bg[data-logres] .t-shade{background:linear-gradient(90deg,rgba(7,8,11,.88) 0%,rgba(7,8,11,.66) 28%,rgba(7,8,11,.14) 50%,rgba(7,8,11,0) 62%)}
   /* a dark wash under the hero's words; it lifts as you scroll into the stars */
   .t-scrim{position:absolute;inset:0;pointer-events:none;opacity:calc(1 - var(--hz, 0) * 1.4);transition:opacity .4s ease;
     background:radial-gradient(46% 34% at 50% 42%,rgba(8,12,28,.82) 0%,rgba(8,12,28,.62) 45%,rgba(8,12,28,0) 100%)}
@@ -140,7 +144,7 @@ const home = page === 'home';
   const railItems = Array.from(document.querySelectorAll<HTMLElement>('.t-rail li'));
   const steps = Array.from(document.querySelectorAll<HTMLElement>('main [data-act]'));
 
-  const PAGE = (bg?.dataset.page || 'home') as string, HOME = PAGE === 'home', PAINT = bg?.dataset.paint === '1';
+  const PAGE = (bg?.dataset.page || 'home') as string, HOME = PAGE === 'home', PAINT = bg?.dataset.paint === '1', LOGRES = bg?.dataset.logres === '1';
     // the reading pages (every article and every work story) are for reading: their painting is laid down once and stays still;
     // only the painted underlines still answer the pointer
     const STATIC = PAINT && (PAGE === 'article' || PAGE === 'story');
@@ -253,24 +257,28 @@ const home = page === 'home';
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec4 aCol;
 layout(location=2) in float aSize;
+layout(location=3) in float aSoft;
 uniform vec2 uScale;
 uniform float uDpr;
 out vec4 vCol;
+out float vSoft;
 void main(){
   float d = 1.0 / (1.0 + aPos.z * 0.12);
   gl_Position = vec4(aPos.xy * d * uScale, 0.0, 1.0);
   gl_PointSize = aSize * uDpr * d;
-  vCol = aCol;
+  vCol = aCol; vSoft = aSoft;
 }`;
     const FS = `#version 300 es
 precision mediump float;
 in vec4 vCol;
+in float vSoft;
 out vec4 o;
 void main(){
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = dot(q, q);
   if (r > 1.0) discard;
-  float a = (exp(-r * 7.0) + exp(-r * 2.2) * 0.22) * vCol.a;
+  // a dot has a bright core; mist (vSoft) is a coreless puff that fades to nothing at its edge
+  float a = mix(exp(-r * 7.0) + exp(-r * 2.2) * 0.22, exp(-r * 2.4) * (1.0 - r) * 0.8, vSoft) * vCol.a;
   o = vec4(vCol.rgb * a, 1.0);
 }`;
     const LVS = `#version 300 es
@@ -320,6 +328,45 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
     // the ridgeline, traced from the Alps photo (alps-x-brown.png): 241 heights, fraction of the image's height from its top
     const RIDGE = [.772,.77,.77,.77,.772,.774,.774,.776,.776,.778,.778,.778,.78,.782,.782,.782,.782,.782,.784,.784,.786,.788,.788,.788,.788,.788,.79,.79,.792,.792,.792,.792,.79,.782,.78,.78,.784,.786,.786,.784,.778,.768,.76,.756,.756,.756,.748,.74,.74,.74,.736,.728,.72,.712,.712,.712,.71,.708,.702,.698,.692,.692,.698,.704,.708,.708,.71,.708,.708,.7,.7,.702,.704,.704,.69,.68,.674,.668,.662,.65,.638,.634,.63,.63,.632,.636,.646,.656,.66,.66,.672,.688,.7,.708,.71,.71,.71,.712,.712,.71,.704,.698,.698,.698,.706,.714,.72,.732,.742,.742,.742,.736,.73,.724,.718,.708,.704,.704,.704,.696,.688,.686,.682,.68,.68,.686,.686,.686,.68,.672,.668,.668,.664,.658,.658,.658,.66,.668,.668,.664,.658,.648,.632,.618,.614,.61,.598,.58,.57,.57,.58,.592,.602,.618,.63,.638,.642,.646,.648,.658,.672,.682,.692,.698,.698,.69,.684,.684,.686,.686,.676,.662,.652,.652,.656,.668,.676,.678,.678,.68,.682,.686,.688,.696,.708,.716,.716,.718,.728,.732,.734,.738,.738,.736,.728,.724,.724,.726,.726,.72,.714,.714,.714,.714,.714,.708,.706,.706,.714,.722,.728,.732,.736,.74,.746,.752,.752,.748,.742,.736,.73,.73,.728,.728,.728,.732,.736,.74,.744,.744,.744,.738,.738,.734,.734,.736,.736,.736,.73,.722,.722];
     const ridgeAt = (u: number) => { const f = clamp(u) * (RIDGE.length - 1), k = Math.min(RIDGE.length - 2, Math.floor(f)), w = f - k; return RIDGE[k] * (1 - w) + RIDGE[k + 1] * w; };
+    // logres: Tintagel's headland in profile, heights as a fraction of the picture's height above its bottom. The mainland
+    // ward on the left, the chasm where the land bridge fell, the island rising sheer with its great hall and chapel walls,
+    // a sea stack, then open sea. Every wall is a stub of a wall: it is a ruin.
+    const hsh = (x: number) => fract(Math.sin(x * 127.1) * 43758.5453);
+    const SEA = 0.2;
+    const tintAt = (u: number) => {
+      let h: number;
+      if (u < 0.05) h = SEA + sstep(0, 0.05, u) * 0.15;                                            // the mainland, rising
+      else if (u < 0.3) h = 0.35 + 0.08 * sstep(0.05, 0.2, u) + 0.01 * Math.sin(u * 57);
+      else if (u < 0.34) h = 0.43 - sstep(0.3, 0.34, u) * 0.19;                                    // down into the chasm
+      else if (u < 0.365) h = 0.24 + 0.008 * Math.sin(u * 300);
+      else if (u < 0.39) h = 0.24 + sstep(0.365, 0.39, u) * 0.26;                                  // the island's cliff
+      else if (u < 0.81) h = 0.5 + 0.1 * Math.pow(Math.sin(Math.PI * (u - 0.39) / 0.42), 0.55) + 0.008 * Math.sin(u * 83); // its domed top
+      else if (u < 0.832) h = 0.52 - sstep(0.81, 0.832, u) * 0.32;                                 // and the sheer drop
+      else if (u > 0.865 && u < 0.879) h = SEA + 0.11 * Math.pow(Math.sin(((u - 0.865) / 0.014) * Math.PI), 0.5); // a sea stack
+      else h = SEA;
+      const wall = (a: number, b: number, wh: number, n: number) => {                              // ruined walls with breaches
+        if (u < a || u > b) return;
+        const f = (u - a) / (b - a), seg = Math.floor(f * n), g = fract(f * n);
+        if (g > 0.8 || hsh(seg + a * 91) < 0.2) return;
+        h += wh * (0.45 + 0.55 * hsh(seg * 3.1 + a * 100)) * (g < 0.12 || g > 0.68 ? 1 : 0.82);
+      };
+      wall(0.15, 0.28, 0.085, 5); wall(0.42, 0.54, 0.075, 6);
+      if (u > 0.645 && u < 0.685) h += 0.07 * (1 - Math.abs((u - 0.665) / 0.02)) + 0.03;           // the chapel's gable
+      return h + 0.005 * (hsh(Math.floor(u * 500)) - 0.5);
+    };
+    // the outline at equal steps along its length (cliffs included), rebuilt when the picture's shape changes
+    const TLN = 1024, tlu = new Float32Array(TLN);
+    let tlKey = '';
+    function tintTable(imgW: number, imgH: number) {
+      const key = imgW.toFixed(3) + imgH.toFixed(3);
+      if (key === tlKey) return; tlKey = key;
+      const S = 4000, cum = new Float32Array(S + 1);
+      let px0 = 0, py0 = tintAt(0) * imgH;
+      for (let k = 1; k <= S; k++) { const u = k / S, x = u * imgW, y = tintAt(u) * imgH; cum[k] = cum[k - 1] + Math.hypot(x - px0, y - py0); px0 = x; py0 = y; }
+      for (let j = 0, k = 0; j < TLN; j++) { const L = (j / (TLN - 1)) * cum[S]; while (k < S && cum[k + 1] < L) k++; tlu[j] = k / S; }
+    }
+    // logres: mist between scenes. When the act turns over, every agent loosens into fog, drifts, and condenses again.
+    let mistT = -9, mistAct = -1, mk = 0;
     const pick = (ws: number[]) => { let r = rnd(), k = 0; for (; k < ws.length - 1; k++) { r -= ws[k]; if (r < 0) break; } return k; };
 
     for (let i = 0; i < N; i++) {
@@ -368,7 +415,10 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
 
     // heat: blue (calm) > bone > amber > red (pressure)
     // paint: Prussian blue > ultramarine > cerulean > lemon white > chrome yellow > orange
-    const HS = PAINT
+    // logres: slate > pewter > silver > bone > the pale gold of foam and lamplight
+    const HS = LOGRES
+      ? [[0, 0.2, 0.25, 0.32], [0.35, 0.52, 0.59, 0.68], [0.55, 0.8, 0.83, 0.86], [0.75, 0.92, 0.9, 0.83], [1, 0.98, 0.85, 0.58]]
+      : PAINT
       ? [[0, 0.07, 0.13, 0.36], [0.3, 0.17, 0.33, 0.7], [0.5, 0.42, 0.63, 0.82], [0.62, 0.9, 0.89, 0.7], [0.8, 0.97, 0.77, 0.2], [1, 0.9, 0.42, 0.12]]
       : [[0, 0.5, 0.66, 0.86], [0.4, 0.86, 0.87, 0.82], [0.72, 0.96, 0.66, 0.25], [1, 0.88, 0.32, 0.15]];
     const heatRGB = (h: number, out: Float32Array, o: number, m: number) => {
@@ -380,6 +430,7 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
 
     const SKY = PAINT ? (small ? 1400 : 3200) : 0, MM = M + SKY;
     const pos = new Float32Array(MM * 3), col = new Float32Array(MM * 4), size = new Float32Array(MM);
+    const soft = new Float32Array(MM); // logres: 1 = a mist puff, 0 = a dot
     const dir = new Float32Array(MM * 2); // paint: each stroke's heading (its length says how far it is drawn out)
     const trX = new Float32Array(TRAIL), trY = new Float32Array(TRAIL), trH = new Float32Array(TRAIL);
     let trHead = 0, trailA = 0, netA = 0, gDim = 1;
@@ -396,7 +447,7 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
     let prog: WebGLProgram | null = null, lprog: WebGLProgram | null = null;
     let uScale: WebGLUniformLocation | null = null, uDpr: WebGLUniformLocation | null = null, luScale: WebGLUniformLocation | null = null;
     let vaoP: WebGLVertexArrayObject | null = null, vaoL: WebGLVertexArrayObject | null = null;
-    let bPos: WebGLBuffer | null = null, bCol: WebGLBuffer | null = null, bSize: WebGLBuffer | null = null, bLPos: WebGLBuffer | null = null, bLCol: WebGLBuffer | null = null;
+    let bSoft: WebGLBuffer | null = null, bPos: WebGLBuffer | null = null, bCol: WebGLBuffer | null = null, bSize: WebGLBuffer | null = null, bLPos: WebGLBuffer | null = null, bLCol: WebGLBuffer | null = null;
     if (gl) {
       const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
       const link = (v: string, f: string) => { const p = gl.createProgram()!; gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); return gl.getProgramParameter(p, gl.LINK_STATUS) ? p : null; };
@@ -405,13 +456,13 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
       else {
         const mk = (data: Float32Array, loc: number, n: number) => { const b = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0); return b; };
         vaoP = gl.createVertexArray(); gl.bindVertexArray(vaoP);
-        bPos = mk(pos, 0, 3); bCol = mk(col, 1, 4); bSize = mk(size, 2, 1);
+        bPos = mk(pos, 0, 3); bCol = mk(col, 1, 4); bSize = mk(size, 2, 1); bSoft = mk(soft, 3, 1);
         vaoL = gl.createVertexArray(); gl.bindVertexArray(vaoL);
         bLPos = mk(lpos, 0, 2); bLCol = mk(lcol, 1, 4);
         gl.bindVertexArray(null);
         uScale = gl.getUniformLocation(prog, 'uScale'); uDpr = gl.getUniformLocation(prog, 'uDpr'); luScale = gl.getUniformLocation(lprog, 'uScale');
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-        gl.clearColor(0.043, 0.043, 0.043, 1);
+        if (LOGRES) gl.clearColor(0.031, 0.035, 0.047, 1); else gl.clearColor(0.043, 0.043, 0.043, 1);
       }
     }
 
@@ -740,6 +791,55 @@ void main(){
       tz = z0[i] * 0.6; wrap = false;
       switch (a) {
         case 0: {
+          if (LOGRES) {
+            // Tintagel at night: the headland on the bottom edge, the sea below the cliffs, mist pooled at their feet, a low
+            // moon off the island and its path on the water. Scrolling, the whole scene loosens into mist, and the player waits.
+            const imgW = Math.max(2 * A * 1.04, 2.1), imgH = Math.min(imgW / 3.3, 1.05), x0 = wide ? -imgW / 2 : -imgW * 0.42, base = -1.02;
+            tintTable(imgW, imgH);
+            const z = hz, sink = z * 0.6, zs = sstep(0.1, 0.75, z);
+            const seaY = base + SEA * imgH, moonX = wide ? A * 0.74 : A * 0.55, moonY = wide ? 0.7 : 0.74;
+            const q = i % 10;
+            let rx: number, ry: number, ra: number, rs: number, rh: number;
+            if (q < 4) { // the outline
+              const u = tlu[Math.min(TLN - 1, Math.floor(rankH[i] * (TLN - 1)))], hgt = tintAt(u);
+              rx = x0 + u * imgW + gx[i] * 0.0015; ry = base + hgt * imgH - Math.abs(gy[i]) * 0.003;
+              const water = hgt < SEA + 0.012 ? 0.35 : 1;
+              ra = (0.36 + 0.22 * br[i]) * water * (0.88 + 0.12 * Math.sin(tm * 0.7 + ph[i])); rs = 2.3; rh = 0.5 + 0.12 * s;
+            } else if (q < 7) { // the rock
+              const u = (sx[i] + 1) / 2, top = tintAt(u), d = Math.pow((sy[i] + 1) / 2, 1.5);
+              rx = x0 + u * imgW;
+              if (top < SEA + 0.02) { ry = seaY - d * (seaY + 1.04); ra = 0.03 * br[i]; rs = 2; rh = 0.3; }
+              else { ry = base + (top - 0.01 - d * (top - SEA)) * imgH; ra = 0.22 * Math.pow(1 - d, 1.2) * br[i]; rs = 2.2; rh = 0.16 + 0.12 * (1 - d); }
+            } else if (q === 7) { // the sea: long low swells, the moon's path laid on them
+              const d = Math.pow((sy[i] + 1) / 2, 1.3);
+              rx = sx[i] * A * 1.06 + 0.02 * Math.sin(tm * 0.25 + ph[i]);
+              ry = seaY - 0.01 - d * (seaY + 1.04) + 0.006 * Math.sin(rx * 9 + tm * 0.8 + d * 6);
+              const path = Math.exp(-(((rx - moonX) / (0.05 + 0.16 * d)) ** 2));
+              ra = (0.05 + 0.5 * path * (0.5 + 0.5 * Math.sin(tm * 2.3 + ph[i] * 5))) * br[i] * (1 - 0.5 * d); rs = 2 + path; rh = 0.45 + 0.25 * path;
+            } else if (q === 8) { // the mist, pooled at the foot of the cliffs and in the chasm, drifting
+              const e = (sy[i] + 1) / 2;
+              rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]) + tm * 0.004 * (0.5 + s);
+              rx = ((rx / (A * 1.12) + 1) % 2 + 2) % 2 * A * 1.12 - A * 1.12;
+              ry = seaY + 0.01 + e * e * (0.32 + 0.1 * Math.sin(rx * 3 + tm * 0.05)) + 0.02 * Math.sin(tm * 0.11 + ph[i]);
+              ra = (wide ? 0.05 : 0.028) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
+            } else if (i % 20 === 9) { // the moon
+              rx = moonX + udx[i] * 0.045; ry = moonY + udy[i] * 0.045;
+              ra = (0.34 + 0.2 * (1 - Math.hypot(udx[i], udy[i]))) * br[i]; rs = 2.4; rh = 0.7 + 0.08 * s;
+            } else { // a few faint stars through the haze
+              rx = sx[i] * A * 1.02; ry = base + imgH * 0.75 + ((sy[i] + 1) / 2) * (1 - (base + imgH * 0.75));
+              ra = 0.07 * br[i] * (0.5 + 0.5 * Math.sin(tm * 1.3 + ph[i] * 3)); rs = 1.8; rh = 0.6;
+            }
+            ry -= sink;
+            tz = 0;
+            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 4 ? 1 : 0.8; }
+            if (i === 0) { const g = stage(1), e = sstep(0.35, 1, z); tx = rx + (g[0] - rx) * e; ty = ry + (g[1] - ry) * e; ta = ra + (1 - ra) * e; ts = rs + 18 * e; th = rh + (0.1 - rh) * e; return 3; }
+            // into the mist: everything loosens into a slow fog filling the screen
+            const mxp = sx[i] * A * 1.08 + 0.1 * Math.sin(tm * 0.05 + ph[i]), myp = sy[i] * 1.04 + 0.08 * Math.cos(tm * 0.04 + sx[i] * 3);
+            tx = rx + (mxp - rx) * zs; ty = ry + (myp - ry) * zs;
+            const puff = i % 6 === 0;
+            ta = ra * (1 - zs) + (puff ? 0.022 * br[i] : 0) * zs; ts = rs * (1 - zs) + (puff ? 56 + 60 * br[i] : 3) * zs; th = rh * (1 - zs) + (0.35 + 0.15 * s) * zs;
+            return 0.6;
+          }
           // the Alps at dusk: the image spans the width (wider than the screen on phones, centred on the peak) and
           // sits on the bottom edge. Four in ten agents draw the ridgeline, five fill the mountains, one is a star.
           // Scrolling (hz, 0 to 1) is a look up and in: the ridge sinks away, every agent becomes a star, the stars rush
@@ -794,9 +894,45 @@ void main(){
             const ang = ((i - 1) / RING) * Math.PI * 2 + tm * 0.12, rad = sR * 0.38 * (1 - 0.42 * P);
             tx = scx + Math.cos(ang) * rad; ty = scy + Math.sin(ang) * rad; tz = 0; ta = 0.34; ts = 2.6; th = 0.1 + 0.6 * P; return 1.4;
           }
+          if (LOGRES) { // a storm off the sea: spray and mist driven past the player, harder as the pressure builds
+            const u = fract((sx[i] + 1) / 2 + tm * (0.008 + 0.07 * P) * (0.5 + s));
+            wrap = u < lastU[i]; lastU[i] = u;
+            tx = (u * 2 - 1) * A * 1.1; ty = sy[i] * 1.02 + 0.04 * Math.sin(tm * (0.3 + 1.2 * P) + ph[i]) - 0.15 * P * u;
+            if (i % 6 === 0) { ta = (0.02 + 0.026 * P) * br[i]; ts = 56 + 60 * br[i]; th = 0.3 + 0.4 * P * s; }
+            else { ta = 0.11 * P * P * br[i] * s; ts = 2; th = 0.55 + 0.4 * P; }
+            return 0.5;
+          }
           tx = prX; ty = prY; ta = 0; ts = 1; th = 0.1; return 1;
         }
         case 2: {
+          if (LOGRES) {
+            // every community a ring of standing stones in the mist, some fallen; the news reaching a circle warms its stones
+            const k = comm[i], c = crisis[k], cx = hubX[k * 4], cy = hubY[k * 4];
+            const nS = k === 0 ? 11 : 9, R = sR * (0.2 + 0.1 * commW[k] / 0.34), role = i % 5;
+            if (role < 4) {
+              const st = Math.floor(i / 5) % nS, ang = (st / nS) * Math.PI * 2 + k * 0.7;
+              const front = (1 - Math.sin(ang)) / 2, sc = 0.72 + 0.5 * front;
+              const ex = Math.cos(ang) * R, ey = Math.sin(ang) * R * 0.34;
+              let w = R * 0.25 * sc, hg = R * (0.42 + 0.3 * hsh(st + k * 13)) * sc;
+              const fallen = hsh(st * 7.3 + k) < 0.2;
+              if (fallen) { const t2 = w; w = hg * 0.95; hg = t2 * 0.55; }
+              let lx: number, ly: number, edge: number;
+              if (hsh(i * 0.37) < 0.6) { // the stone's outline: up one side, over a weathered crown, down the other; open at the foot
+                const e = (sx[i] + 1) / 2;
+                if (e < 0.36) { lx = -w / 2; ly = (e / 0.36) * hg; }
+                else if (e < 0.64) { const f = (e - 0.36) / 0.28; lx = -w / 2 + f * w; ly = hg + Math.sin(f * Math.PI) * hg * 0.08 * (fallen ? 0.3 : 1); }
+                else { lx = w / 2; ly = ((1 - e) / 0.36) * hg; }
+                lx *= 1 - 0.12 * (ly / hg); edge = 1;
+              } else { lx = sx[i] * w * 0.42; ly = ((sy[i] + 1) / 2) * hg * 0.95; edge = 0; }
+              tx = cx + ex + lx; ty = cy + ey + ly; tz = 0;
+              const foot = sstep(0, 0.3, ly / Math.max(hg, 1e-3)); // the foot of each stone lost in the mist
+              ta = (edge ? 0.4 : 0.07) * br[i] * (0.7 + 0.4 * front) * (0.35 + 0.65 * foot) * (1 + 0.6 * c); ts = edge ? 2.2 : 2; th = 0.22 + 0.14 * s + c * (0.35 + 0.4 * s);
+            } else { // mist pooled inside the ring
+              tx = cx + gx[i] * R * 0.7 + 0.03 * Math.sin(tm * 0.2 + ph[i]); ty = cy - R * 0.05 + gy[i] * R * 0.14 + 0.01 * Math.cos(tm * 0.17 + ph[i]);
+              ta = (i % 3 === 0 ? 0.03 : 0) * br[i] * (1 + 1.2 * c); ts = 26 + 26 * br[i]; th = 0.35 + 0.35 * c;
+            }
+            return 1.1;
+          }
           const k = comm[i], h = hubOf[i], hb = k * 4 + h, c = crisis[k];
           const rad = sR * (h === 0 ? 0.085 : 0.05);
           const rot = tm * (0.1 + 0.15 * s) * (k % 2 ? 1 : -1), co = Math.cos(rot), sn = Math.sin(rot);
@@ -976,6 +1112,10 @@ void main(){
       const cursor = mOn && !snap ? (act === 5 ? 1 : act === 4 ? 0.15 : 0.45) : 0, rad = act === 5 ? 0.32 : 0.22, r2 = rad * rad;
       const flowAmt = act === 5 ? 0.55 : act === 0 || act === 11 ? 0.08 : act === 3 ? 0.25 : 0.12;
       const dec = snap ? 1 : Math.min(1, dt * 2.6);
+      if (LOGRES && HOME) {
+        if (act !== mistAct) { if (mistAct >= 0 && !snap) mistT = tm; mistAct = act; }
+        const ma = tm - mistT; mk = sstep(0, 0.3, ma) * (1 - sstep(0.9, 2.6, ma));
+      }
       gDim += ((DIM[act] ?? 1) * (!HOME && !wide && act < 30 ? 0.7 : 1) - gDim) * dec;
       let fr = 0;
       for (let i = 0; i < N; i++) {
@@ -984,11 +1124,12 @@ void main(){
         else if (km === 0) { // the player: tight follow
           const f = Math.min(1, dt * 14); px[i] += (tx - px[i]) * f; py[i] += (ty - py[i]) * f; vx[i] = 0; vy[i] = 0;
         } else {
-          const k = Math.min(8, stiff[i] * km), k2 = k * k, damp = 2 * k * 0.82;
+          const k = Math.min(8, stiff[i] * km) * (1 - 0.72 * mk), k2 = k * k, damp = 2 * k * 0.82;
           let ax = (tx - px[i]) * k2 - vx[i] * damp, ay = (ty - py[i]) * k2 - vy[i] * damp;
           const X = px[i], Y = py[i];
-          ax += (Math.sin(1.7 * Y + tm * 0.09 + ph[i] * 0.2) + 0.5 * Math.sin(3.1 * Y + 1.3 * X + tm * 0.07)) * flowAmt;
-          ay += (Math.cos(1.3 * X - tm * 0.11) + 0.5 * Math.cos(2.7 * X - 1.9 * Y + tm * 0.05)) * flowAmt;
+          const fa = flowAmt + mk * 0.9;
+          ax += (Math.sin(1.7 * Y + tm * 0.09 + ph[i] * 0.2) + 0.5 * Math.sin(3.1 * Y + 1.3 * X + tm * 0.07)) * fa;
+          ay += (Math.cos(1.3 * X - tm * 0.11) + 0.5 * Math.cos(2.7 * X - 1.9 * Y + tm * 0.05)) * fa;
           if (cursor) {
             const dx = X - mx, dy = Y - my, d2 = dx * dx + dy * dy;
             if (d2 < r2) {
@@ -1011,7 +1152,7 @@ void main(){
       }
       fractured = fr;
       // pressure waves through the clover now and then
-      if (!snap && act === 0) {
+      if (!snap && act === 0 && !LOGRES) {
         if (tm - waveT > 4.2) { waveT = tm; waveX = (rnd() * 1.2 - 0.6) * Math.min(1, A); waveY = rnd() * 1.2 - 0.6; }
         const wr = (tm - waveT) * 0.55, wf = Math.max(0, 1 - (tm - waveT) / 3.6);
         if (wf > 0) for (let i = 0; i < N; i++) {
@@ -1041,6 +1182,10 @@ void main(){
       }
       col[o4 + 3] = PAINT ? Math.min(0.92, ca[i] * (act >= 7 ? 0.36 : act === 0 ? 1.25 : 0.9) * gDim * (1 + hT[i] * 0.8)) : Math.min(1.6, ca[i] * 1.5 * gDim * (1 + hT[i] * 0.8));
       size[i] = cs[i] * 1.45 * (1 + hT[i] * 0.5);
+      if (LOGRES) { // big agents are mist; on the turn of an act everyone loosens into it
+        soft[i] = i === 0 ? 0 : Math.max(sstep(4.5, 9, cs[i]), mk);
+        if (mk > 0 && i !== 0) { col[o4 + 3] *= 1 - 0.72 * mk; size[i] *= 1 + 1.5 * mk; }
+      }
     }
     function writeTrail(snap: boolean) {
       for (let k = 0; k < TRAIL; k++) {
@@ -1058,13 +1203,13 @@ void main(){
         const j = oHub + h, o3 = j * 3, o4 = j * 4, k = h >> 2, main = (h & 3) === 0;
         pos[o3] = hubX[h]; pos[o3 + 1] = hubY[h]; pos[o3 + 2] = 0;
         heatRGB(0.36 + crisis[k] * 0.55, col, o4, 1);
-        col[o4 + 3] = on ? netA * (main ? 1.1 : 0.7) : 0; size[j] = main ? 14 : 8;
+        col[o4 + 3] = on ? netA * (main ? (LOGRES ? 0.2 : 1.1) : LOGRES ? 0 : 0.7) : 0; size[j] = main ? (LOGRES ? 40 : 14) : 8; soft[j] = LOGRES && main ? 1 : 0;
       }
       // messages: a member posts, the message travels to its hub
       for (let m = 0; m < MSG; m++) {
         const j = oMsg + m, o3 = j * 3, o4 = j * 4;
         const cyc = tm * 0.55 + m * 0.6180339, f = fract(cyc), who = (Math.floor(cyc) * 104729 + m * 7919) % N;
-        const hb = comm[who] * 4 + hubOf[who];
+        const hb = comm[who] * 4 + (LOGRES ? 0 : hubOf[who]);
         pos[o3] = px[who] + (hubX[hb] - px[who]) * f; pos[o3 + 1] = py[who] + (hubY[hb] - py[who]) * f; pos[o3 + 2] = 0;
         heatRGB(0.42 + crisis[comm[who]] * 0.5, col, o4, 1);
         col[o4 + 3] = on ? netA * Math.sin(Math.PI * f) * 0.9 : 0; size[j] = 4.5;
@@ -1078,8 +1223,8 @@ void main(){
         heatRGB(h, lcol, c, 1); lcol[c + 3] = a; lcol[c + 4] = lcol[c]; lcol[c + 5] = lcol[c + 1]; lcol[c + 6] = lcol[c + 2]; lcol[c + 7] = a * 0.35;
         l++;
       };
-      for (const i of linkMembers) { const k = comm[i], hb = k * 4 + hubOf[i]; put(hubX[hb], hubY[hb], px[i], py[i], 0.38 + crisis[k] * 0.5, 0.16 * netA * ca[i] * 2.4); }
-      for (let k = 0; k < 4; k++) for (let h = 1; h < 4; h++) put(hubX[k * 4], hubY[k * 4], hubX[k * 4 + h], hubY[k * 4 + h], 0.4 + crisis[k] * 0.5, 0.4 * netA);
+      if (!LOGRES) for (const i of linkMembers) { const k = comm[i], hb = k * 4 + hubOf[i]; put(hubX[hb], hubY[hb], px[i], py[i], 0.38 + crisis[k] * 0.5, 0.16 * netA * ca[i] * 2.4); }
+      if (!LOGRES) for (let k = 0; k < 4; k++) for (let h = 1; h < 4; h++) put(hubX[k * 4], hubY[k * 4], hubX[k * 4 + h], hubY[k * 4 + h], 0.4 + crisis[k] * 0.5, 0.4 * netA);
       if (act === 2) for (const [a, b] of bridges) put(hubX[a * 4], hubY[a * 4], hubX[b * 4], hubY[b * 4], 0.42 + Math.max(crisis[a], crisis[b]) * 0.45, 0.3 * netA);
       lineCount = l;
     }
@@ -1245,6 +1390,7 @@ void main(){
       gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos);
       gl.bindBuffer(gl.ARRAY_BUFFER, bCol); gl.bufferSubData(gl.ARRAY_BUFFER, 0, col);
       gl.bindBuffer(gl.ARRAY_BUFFER, bSize); gl.bufferSubData(gl.ARRAY_BUFFER, 0, size);
+      if (LOGRES) { gl.bindBuffer(gl.ARRAY_BUFFER, bSoft); gl.bufferSubData(gl.ARRAY_BUFFER, 0, soft); }
       gl.drawArrays(gl.POINTS, 0, M);
     }
 

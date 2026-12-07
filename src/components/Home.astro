@@ -4,8 +4,8 @@ import Swarm from './Swarm.astro';
 import { getPosts, links, postUrl, formatDate, isoDate } from '../lib/posts';
 
 // The home page, shared by / (the swarm, painting) and /restrained (the same swarm in dots).
-interface Props { paint?: boolean }
-const { paint = false } = Astro.props;
+interface Props { paint?: boolean; logres?: boolean }
+const { paint = false, logres = false } = Astro.props;
 
 const all = await getPosts();
 const latest = all.slice(0, 5);
@@ -41,7 +41,7 @@ const beyond = ['History, mostly Rome and Greece', 'Statecraft, politics and pow
   title="Roald van Buuren"
   description="Roald van Buuren believes the way people play shows us who they really are, and where society is heading next. Co-founder of ELO Collective."
 >
-  <Swarm paint={paint} />
+  <Swarm paint={paint} logres={logres} />
 
   <div class="thesis">
     <section class="t-step t-hero" data-act="0" aria-label="Introduction">

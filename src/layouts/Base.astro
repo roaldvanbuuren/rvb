@@ -20,7 +20,7 @@ const { title, description, image = '/images/og.jpg', type = 'website', publishe
 // like the home page (only /restrained keeps the dots).
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const swarm =
-  path === '/' || path === '/restrained' || path.startsWith('/admin') ? null
+  path === '/' || path === '/restrained' || path === '/logres' || path.startsWith('/admin') ? null
   : path === '/writing' ? 'journal'
   : path.startsWith('/writing/') || path === '/manifesto' ? 'article'
   : path === '/press' ? 'press'
@@ -39,7 +39,7 @@ const ogImage = new URL(image, site).href;
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title}</title>
   <meta name="description" content={description} />
-  {path === '/restrained' && <meta name="robots" content="noindex" />}
+  {(path === '/restrained' || path === '/logres') && <meta name="robots" content="noindex" />}
   <meta name="theme-color" content="#0E0E0E" />
   <link rel="canonical" href={canonical} />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
