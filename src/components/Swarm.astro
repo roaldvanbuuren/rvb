@@ -41,7 +41,6 @@ const home = page === 'home';
   <canvas id="swarm"></canvas>
   {home && <div class="t-sky"></div>}
   {home && paint && <div class="t-scrim"></div>}
-  {home && logres && <div class="t-castle"></div>}
   <div class="t-shade"></div>
   <div class="t-grain"></div>
 </div>
@@ -100,12 +99,6 @@ const home = page === 'home';
   /* logres: a cold night, no dusk; the mist is the light */
   .t-bg[data-logres]{background:#08090C}
   .t-bg[data-logres] .t-sky{display:none}
-  /* logres: Tintagel itself, under the particles (screened, so the swarm's light adds to it), fading as you walk in.
-     Its crop must match tintCover() in the script: cover, 62% across on wide screens, 70% on tall ones. */
-  .t-castle{position:absolute;inset:0;background:url(/img/logres-tintagel.webp) 62% 50%/cover no-repeat;mix-blend-mode:screen;
-    opacity:calc(.62 - var(--hz,0) * 1.1);pointer-events:none;filter:blur(2.2px) saturate(.6) brightness(.95);transform:scale(1.02);
-    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.4) 30%,#000 56%);mask-image:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.4) 30%,#000 56%)}
-  @media (max-aspect-ratio:23/20){.t-castle{background-image:url(/img/logres-tintagel-s.webp);background-position:70% 50%;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.35) 45%,#000 75%);mask-image:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.35) 45%,#000 75%)}}
   .t-bg[data-logres] .t-shade{background:linear-gradient(90deg,rgba(7,8,11,.88) 0%,rgba(7,8,11,.66) 28%,rgba(7,8,11,.14) 50%,rgba(7,8,11,0) 62%)}
   /* a dark wash under the hero's words; it lifts as you scroll into the stars */
   .t-scrim{position:absolute;inset:0;pointer-events:none;opacity:calc(1 - var(--hz, 0) * 1.4);transition:opacity .4s ease;
@@ -923,11 +916,11 @@ void main(){
             tintTable(imgW, imgH);
             const z = hz, sink = 0, zs = sstep(0.1, 0.75, z); // the picture doesn't move, so neither do its traces
             const seaY = base + SEA * imgH, moonX = wide ? A * 0.2 : A * 0.5, moonY = wide ? 0.68 : 0.88;
-            if (i % 20 >= 10 && i !== 0) {
+            if (i % 20 >= 16 && i !== 0) {
               // the doorway into the wood: two great trees at the edges of the screen, their branches arching overhead in
               // glitter, light falling from the arch, undergrowth in the near corners. Tintagel is what you see through it.
               // Scrolling walks you in: the doorway opens past you and the wood's light rushes by.
-              const k0 = i % 20 - 10, k = k0 === 0 ? 0 : k0 === 1 ? 1 : k0 < 8 ? 2 : k0 === 8 ? 5 : 6, side = i & 1 ? 1 : -1, s2 = sens[i];
+              const k0 = i % 20 - 16, k = k0 === 0 ? 0 : k0 === 1 ? 1 : k0 === 2 ? 2 : 5, side = i & 1 ? 1 : -1, s2 = sens[i];
               const tX = side * A * (wide ? (side > 0 ? 0.98 : 0.9) : 0.97), tw = wide ? 0.2 : 0.1, archY = wide ? 0.84 : 0.9;
               let fx: number, fy: number, fa: number, fs: number, fh: number, ret = 1;
               tFor = 1;
@@ -970,26 +963,19 @@ void main(){
             }
             const q = i % 20;
             let rx: number, ry: number, ra: number, rs: number, rh: number;
-            // Tintagel is the picture under the swarm; the swarm traces it: its battlements, keep, cliffs and sea stacks,
+            // Tintagel, drawn by the swarm alone from a picture that is never shown: its battlements, keep, cliffs and sea stacks,
             // spray coming off the rocks, embers rising from its braziers into the wind, and mist low on the water
             const nE = TINT_EDGE.length / 2;
-            if (q < 5) { // on the picture's edges, each agent its own point
-              const k = (Math.floor(i / 20) * 5 + q) % nE, [ex, ey] = tintCover(TINT_EDGE[k * 2], TINT_EDGE[k * 2 + 1]);
+            if (q < 12 || q === 13) { // on the picture's contours, each agent its own point
+              const k = (Math.floor(i / 20) * 13 + (q === 13 ? 12 : q)) % nE, [ex, ey] = tintCover(TINT_EDGE[k * 2], TINT_EDGE[k * 2 + 1]);
               rx = ex + 0.0015 * Math.sin(tm * 0.9 + ph[i]); ry = ey + 0.0015 * Math.cos(tm * 0.8 + ph[i]);
               const castle = TINT_EDGE[k * 2 + 1] < 0.52 && TINT_EDGE[k * 2] > 0.26;
-              ra = (castle ? 0.95 : 0.55) * br[i] * (0.7 + 0.3 * Math.sin(tm * (0.6 + s) + ph[i] * 3)); rs = castle ? 2.5 : 2.2; rh = castle ? 0.5 + 0.1 * s : 0.3 + 0.12 * s;
-            } else if (q < 7) { // spray off the rocks below, rising and blown away
-              const k = (Math.floor(i / 20) * 7 + q) % nE; let su = TINT_EDGE[k * 2], sv = TINT_EDGE[k * 2 + 1];
-              if (sv < 0.45 || su > 0.48) { su = 0.08 + 0.36 * fract(ph[i] * 0.7); sv = 0.5 + 0.45 * fract(ph[i] * 1.3); }
-              const [bx, by] = tintCover(su, sv), u = fract(ph[i] / (Math.PI * 2) + tm * (0.12 + 0.2 * s));
-              wrap = u < lastU[i]; lastU[i] = u;
-              rx = bx + u * 0.12 * (0.5 + s); ry = by + u * 0.16 - u * u * 0.08;
-              ra = 0.3 * Math.sin(Math.PI * u) * br[i]; rs = 1.8; rh = 0.55 + 0.2 * s;
-            } else if (q === 7) { // mist low on the water, drifting
+              ra = (castle ? 0.8 : 0.6) * br[i] * (0.72 + 0.28 * Math.sin(tm * (0.6 + s) + ph[i] * 3)); rs = 2.3; rh = castle ? 0.5 + 0.1 * s : 0.3 + 0.12 * s;
+            } else if (q === 12) { // mist low on the water, drifting
               const e = (sy[i] + 1) / 2;
               rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]);
               ry = -1.02 + e * e * 0.4 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
-              ra = (wide ? 0.06 : 0.045) * br[i] * (1 - e * 0.6); rs = 36 + 40 * br[i]; rh = 0.4 + 0.2 * s;
+              ra = (wide ? 0.03 : 0.022) * br[i] * (1 - e * 0.6); rs = 36 + 40 * br[i]; rh = 0.4 + 0.2 * s;
             } else { // fire: embers from the braziers, carried up and off to the right by the wind
               const tot = TINT_FIRE.reduce((t, f) => t + f[2], 0); let pick = fract(ph[i] * 7.31) * tot, f = TINT_FIRE[0];
               for (const g of TINT_FIRE) { pick -= g[2]; if (pick <= 0) { f = g; break; } }
@@ -997,11 +983,11 @@ void main(){
               wrap = u < lastU[i]; lastU[i] = u;
               const fl = 0.7 + 0.3 * Math.sin(tm * (6 + 4 * s) + ph[i] * 5);
               rx = fx0 + u * 0.18 * (0.5 + s) + Math.sin(tm * 2.7 + ph[i]) * 0.012 * u; ry = fy0 + u * 0.32;
-              ra = 0.6 * (1 - u) * (1 - u) * fl * br[i] * sstep(0, 0.04, u); rs = 1.9; rh = 0.9; tGold = 1;
+              ra = 0.5 * (1 - u) * (1 - u) * fl * br[i] * sstep(0, 0.04, u); rs = 1.9; rh = 0.9; tGold = 1;
             }
             ry -= sink;
             tz = 0;
-            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 5 ? 1 : 0.8; }
+            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 14 && q !== 12 ? 1 : 0.8; }
             if (i === 0) { const g = stage(1), e = sstep(0.35, 1, z); tx = rx + (g[0] - rx) * e; ty = ry + (g[1] - ry) * e; ta = ra + (1 - ra) * e; ts = rs + 18 * e; th = rh + (0.1 - rh) * e; return 3; }
             // into the mist: everything loosens into a slow fog filling the screen
             const mxp = sx[i] * A * 1.08 + 0.1 * Math.sin(tm * 0.05 + ph[i]), myp = sy[i] * 1.04 + 0.08 * Math.cos(tm * 0.04 + sx[i] * 3);
@@ -1707,7 +1693,7 @@ void main(){
   html:has(.t-bg[data-logres]) .t-after{position:relative}
   html:has(.t-bg[data-logres]) .t-after::before{content:"⁂";position:absolute;top:22px;left:50%;transform:translateX(-50%);font:400 22px/1 var(--disp);color:rgba(var(--accent-rgb),.7);z-index:2}
   /* candlelit edges, and the dark of the page in the colour of the night */
-  html:has(.t-bg[data-logres]) .t-bg .t-grain{opacity:.16;box-shadow:inset 0 0 300px 130px rgba(2,3,4,.8)}
+  html:has(.t-bg[data-logres]) .t-bg .t-grain{opacity:.14;box-shadow:inset 0 0 200px 40px rgba(2,3,4,.5)}
   html:has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
   /* the hero: words on the left, the castle on the right */
   @media (min-width:701px){
