@@ -425,8 +425,8 @@ void main(){ o = vec4(vCol.rgb * vCol.a, vCol.a); }`;
       : PAINT
       ? [[0, 0.07, 0.13, 0.36], [0.3, 0.17, 0.33, 0.7], [0.5, 0.42, 0.63, 0.82], [0.62, 0.9, 0.89, 0.7], [0.8, 0.97, 0.77, 0.2], [1, 0.9, 0.42, 0.12]]
       : [[0, 0.5, 0.66, 0.86], [0.4, 0.86, 0.87, 0.82], [0.72, 0.96, 0.66, 0.25], [1, 0.88, 0.32, 0.15]];
-    // logres, the forest: deep moss > lichen > pale jade > silver green > pale gold > white sparkle
-    const HS2 = [[0, 0.2, 0.32, 0.26], [0.3, 0.38, 0.56, 0.44], [0.5, 0.6, 0.77, 0.63], [0.68, 0.8, 0.89, 0.76], [0.84, 0.94, 0.91, 0.7], [1, 1, 0.98, 0.9]];
+    // logres, the forest: peat > dark moss > lichen > wet stone > pale bark
+    const HS2 = [[0, 0.15, 0.19, 0.16], [0.3, 0.27, 0.34, 0.28], [0.5, 0.42, 0.5, 0.42], [0.7, 0.58, 0.64, 0.56], [0.85, 0.72, 0.74, 0.66], [1, 0.86, 0.84, 0.78]];
     const heat2 = (h: number, out: Float32Array, o: number) => {
       h = clamp(h);
       let k = 0; while (k < HS2.length - 2 && h > HS2[k + 1][0]) k++;
@@ -827,7 +827,7 @@ void main(){
         const breathe = 1 + 0.03 * Math.sin(tm * 0.6 + j);
         tx = bx + lean + cxo + gx[i] * rx * 0.34 * breathe + 0.004 * Math.sin(tm * 0.9 + ph[i]);
         ty = topY + cyo + gy[i] * ry * 0.3 * breathe + 0.004 * Math.cos(tm * 0.8 + ph[i]);
-        const white = i % 13 === 0, glow = i % 11 === 0;
+        const white = false, glow = i % 11 === 0;
         if (glow) { // a soft light inside each clump, so the canopy reads as a luminous mass
           tx = bx + lean + cxo + gx[i] * rx * 0.2; ty = topY + cyo + gy[i] * ry * 0.18;
           ta = 0.05 * near * amt * br[i]; ts = 22 + 22 * br[i]; th = 0.5 + 0.3 * s; return 0.8;
@@ -848,8 +848,7 @@ void main(){
       }
       // the stars between the trees: a few of them sparkle
       tx = sx[i] * A * 1.02; ty = -0.1 + ((sy[i] + 1) / 2) * 1.12;
-      const spk = i % 9 === 0;
-      if (spk) tStar = 1;
+      const spk = false;
       ta = (spk ? 0.55 : 0.12) * br[i] * amt * (0.55 + 0.45 * Math.sin(tm * (0.8 + s) + ph[i] * 3)); ts = spk ? 9 + 8 * br[i] : 1.8; th = 0.9 + 0.1 * s; return 0.8;
     }
 
@@ -885,28 +884,46 @@ void main(){
     const lineSet = (set: number[][][]) => { const seg: number[][] = []; let L = 0; for (const pl of set) for (let k = 0; k < pl.length - 1; k++) { const a = pl[k], b = pl[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a[0], a[1], b[0], b[1], L, l]); L += l; } return { seg, L }; };
     const swordL = lineSet(SWORD), armL = lineSet(ARM);
 
-    // Tintagel as the legend has it: a crag out of the sea, a curtain wall with battlements and a gate, a round tower at each
-    // end under a conical roof, a tall keep behind with its own battlements and a corner turret, arched windows. Units: the
-    // crag's foot at sea level is y 0, the keep's turret reaches about 1.1.
+    // Tintagel as a fortress, not a fairy tale: a crag out of the sea, a low curtain wall with broken battlements, square
+    // flanking towers, a squat Norman keep with corner buttresses and a raised corner turret, arrow slits, a gate with its
+    // portcullis, and courses of rough stone. Every line is a little uneven. Units: the crag's foot at sea level is y 0.
     const CASTLE: number[][][] = (() => {
       const P: number[][][] = [];
-      P.push([[-0.62, 0], [-0.56, 0.07], [-0.5, 0.11], [-0.48, 0.2], [-0.43, 0.27], [-0.45, 0.34], [-0.39, 0.42], [0.41, 0.42], [0.44, 0.34], [0.49, 0.26], [0.47, 0.18], [0.53, 0.1], [0.6, 0]]);
-      P.push([[-0.42, 0.18], [-0.22, 0.2], [-0.02, 0.17]], [[0.1, 0.29], [0.28, 0.27], [0.42, 0.28]], [[-0.32, 0.08], [-0.06, 0.06]], [[0.18, 0.1], [0.46, 0.12]], [[-0.15, 0.34], [0.05, 0.36]]);
-      const crenel = (x0: number, x1: number, y: number, m: number, h: number) => { const pts: number[][] = []; const n = Math.round((x1 - x0) / m); for (let k = 0; k <= n; k++) { const x = x0 + ((x1 - x0) * k) / n; if (k % 2) { pts.push([x, y]); pts.push([x, y + h]); } else { pts.push([x, y + h]); pts.push([x, y]); } } return pts; };
-      const arch = (cx: number, y0: number, w: number, h: number) => { const pts: number[][] = [[cx - w / 2, y0], [cx - w / 2, y0 + h]]; for (let k = 1; k < 8; k++) { const a = Math.PI - (Math.PI * k) / 8; pts.push([cx + Math.cos(a) * w / 2, y0 + h + Math.sin(a) * w / 2]); } pts.push([cx + w / 2, y0 + h], [cx + w / 2, y0]); return pts; };
-      // curtain wall between the towers, battlements along its top, a gate in it
-      P.push([[-0.26, 0.42], [-0.26, 0.52]], [[0.26, 0.42], [0.26, 0.52]], crenel(-0.26, 0.26, 0.52, 0.026, 0.025), arch(-0.16, 0.42, 0.06, 0.035));
-      // the round towers and their roofs
-      P.push([[-0.36, 0.42], [-0.36, 0.68], [-0.26, 0.68], [-0.26, 0.42]], [[-0.375, 0.68], [-0.31, 0.83], [-0.245, 0.68]], arch(-0.31, 0.58, 0.022, 0.03));
-      P.push([[0.26, 0.42], [0.26, 0.72], [0.36, 0.72], [0.36, 0.42]], [[0.245, 0.72], [0.31, 0.88], [0.375, 0.72]], arch(0.31, 0.62, 0.022, 0.03));
-      // the keep behind the wall, its battlements, its turret
-      P.push([[-0.09, 0.55], [-0.09, 0.9]], [[0.11, 0.55], [0.11, 0.9]], crenel(-0.1, 0.12, 0.9, 0.022, 0.03));
-      P.push([[0.07, 0.93], [0.07, 1.0], [0.13, 1.0], [0.13, 0.93]], [[0.062, 1.0], [0.1, 1.1], [0.138, 1.0]]);
-      P.push(arch(-0.01, 0.7, 0.024, 0.04), arch(0.05, 0.7, 0.024, 0.04), arch(0.02, 0.58, 0.022, 0.03));
+      P.push([[-0.62, 0], [-0.57, 0.06], [-0.51, 0.1], [-0.49, 0.19], [-0.44, 0.26], [-0.47, 0.33], [-0.41, 0.42], [0.43, 0.42], [0.46, 0.33], [0.5, 0.25], [0.48, 0.17], [0.54, 0.09], [0.6, 0]]);
+      P.push([[-0.42, 0.18], [-0.22, 0.2], [-0.02, 0.17]], [[0.1, 0.29], [0.28, 0.27], [0.42, 0.28]], [[-0.32, 0.08], [-0.06, 0.06]], [[0.18, 0.1], [0.46, 0.12]], [[-0.15, 0.34], [0.05, 0.36]], [[-0.36, 0.3], [-0.25, 0.25]]);
+      const crenel = (x0: number, x1: number, y: number, m: number, h: number, seed: number) => {
+        const out: number[][][] = []; let cur: number[][] = [[x0, y]]; const n = Math.round((x1 - x0) / m);
+        for (let k = 0; k < n; k++) {
+          const xa = x0 + ((x1 - x0) * k) / n, xb = x0 + ((x1 - x0) * (k + 1)) / n;
+          if (k % 2 === 0) {
+            if (hsh(seed + k * 1.7) < 0.18) { cur.push([xb, y - 0.006]); continue; }      // a merlon fallen away
+            const hh = h * (0.6 + 0.5 * hsh(seed + k * 3.1));
+            cur.push([xa, y + hh], [xb, y + hh * (0.85 + 0.2 * hsh(seed + k))], [xb, y]);
+          } else cur.push([xb, y]);
+        }
+        out.push(cur); return out;
+      };
+      const rect = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x0, y1]] as number[][];
+      // curtain wall and its broken battlements
+      P.push(...crenel(-0.32, 0.3, 0.5, 0.034, 0.028, 1));
+      P.push([[-0.32, 0.42], [-0.32, 0.5]], [[0.3, 0.42], [0.3, 0.5]]);
+      // square flanking towers, flat and battlemented
+      P.push([[-0.45, 0.42], [-0.45, 0.66]], [[-0.32, 0.42], [-0.32, 0.66]], ...crenel(-0.455, -0.315, 0.66, 0.028, 0.03, 7));
+      P.push([[0.3, 0.42], [0.3, 0.62]], [[0.43, 0.42], [0.43, 0.62]], ...crenel(0.295, 0.435, 0.62, 0.028, 0.03, 11));
+      // the keep: squat and thick, buttressed at its corners, battlemented, a raised corner turret
+      P.push([[-0.19, 0.5], [-0.19, 0.9]], [[0.19, 0.5], [0.19, 0.9]], [[-0.165, 0.5], [-0.165, 0.9]], [[0.165, 0.5], [0.165, 0.9]], [[-0.02, 0.5], [-0.02, 0.88]]);
+      P.push(...crenel(-0.2, 0.12, 0.9, 0.03, 0.03, 17), [[0.12, 0.9], [0.12, 0.99]], [[0.2, 0.9], [0.2, 0.99]], ...crenel(0.115, 0.205, 0.99, 0.022, 0.026, 23));
+      // courses of stone, broken
+      for (let k = 0; k < 6; k++) { const y = 0.56 + k * 0.055, x0 = -0.16 + hsh(k * 9.1) * 0.08; P.push([[x0, y], [x0 + 0.06 + hsh(k * 4.3) * 0.08, y + 0.004]]); }
+      // arrow slits, and a round-headed gate with its portcullis
+      for (const [x, y] of [[-0.09, 0.78], [0.07, 0.78], [-0.09, 0.64], [0.07, 0.64], [-0.385, 0.57], [0.365, 0.54]]) P.push(rect(x - 0.003, y, x + 0.003, y + 0.05));
+      const gate: number[][] = [[-0.06, 0.42], [-0.06, 0.465]]; for (let k = 1; k < 8; k++) { const a = Math.PI - (Math.PI * k) / 8; gate.push([Math.cos(a) * 0.04 - 0.02, 0.465 + Math.sin(a) * 0.04]); } gate.push([0.02, 0.465], [0.02, 0.42]);
+      P.push(gate, [[-0.045, 0.42], [-0.045, 0.49]], [[-0.02, 0.42], [-0.02, 0.5]], [[0.005, 0.42], [0.005, 0.49]], [[-0.058, 0.45], [0.018, 0.45]], [[-0.054, 0.475], [0.014, 0.475]]);
       return P;
     })();
     const castleL = lineSet(CASTLE);
-    const CWIN = [[-0.01, 0.725], [0.05, 0.725], [0.02, 0.6], [-0.31, 0.6], [0.31, 0.64]];
+    const CWIN = [[-0.09, 0.8], [0.07, 0.66]];          // two slits with fire behind them
+    const CTORCH = [[-0.34, 0.69], [0.12, 1.03], [-0.07, 0.52]]; // torches on the tower, the turret and by the gate
     function along(set: { seg: number[][]; L: number }, f: number): [number, number] {
       const want = f * set.L; let lo = 0, hi = set.seg.length - 1;
       while (lo < hi) { const m = (lo + hi + 1) >> 1; if (set.seg[m][4] <= want) lo = m; else hi = m - 1; }
@@ -956,11 +973,10 @@ void main(){
                 else { const f = (u - 0.5) / 0.5; cx = tX - side * (0.32 + A * 0.62 * f) * (wide ? 1 : 0.8); cy = archY + 0.04 * Math.sin(f * 7 + side) - 0.05 * f; rad = 0.1 * (1 - 0.5 * f); dens = 1 - 0.75 * f; }
                 const c = Math.floor(hsh(i * 1.7) * 7), ox = (hsh(c + side * 3.3 + Math.floor(u * 12)) - 0.5) * rad * 1.2;
                 fx = cx + ox + gx[i] * rad * 0.45 + 0.004 * Math.sin(tm * 0.8 + ph[i]); fy = cy + gy[i] * rad * 0.4 + 0.004 * Math.cos(tm * 0.7 + ph[i]);
-                const white = i % 17 === 0;
+                const white = false;
                 fa = (white ? 0.8 : 0.34 + 0.22 * br[i]) * dens * (0.8 + 0.2 * Math.sin(tm * 2 + ph[i] * 4)); fs = white ? 2.9 : 2.6;
                 fh = white ? 0.97 : 0.34 + 0.5 * s2;
                 if (i % 15 === 0) { fa = 0.05 * dens * br[i]; fs = 28 + 22 * br[i]; fh = 0.5; } // the soft light inside the leaves
-                if (i % 29 === 0) { tStar = 1; fa = 0.6 * br[i] * (0.5 + 0.5 * Math.sin(tm * (0.8 + s2) + ph[i] * 3)); fs = 10 + 8 * br[i]; }
               } else if (k === 5) { // light falling from under the arch
                 const u0 = Math.pow((sx[i] + 1) / 2, 1.3), cx = tX - side * (0.15 + A * 0.75 * u0) * (wide ? 1 : 0.7), len = 0.3 + 0.4 * hsh(i * 0.11);
                 const u = fract(ph[i] / (Math.PI * 2) + tm * (0.04 + 0.06 * s2));
@@ -970,7 +986,7 @@ void main(){
               } else { // undergrowth in the near corners
                 const u = (sx[i] + 1) / 2;
                 fx = side * A * (0.62 + 0.45 * u) + gx[i] * 0.03; fy = -1.02 + Math.abs(gy[i]) * 0.09 * (1.2 - u * 0.4) + 0.004 * Math.sin(tm + ph[i]);
-                fa = (0.26 + 0.2 * br[i]) * (i % 13 === 0 ? 2.2 : 1); fs = 2.4; fh = i % 13 === 0 ? 0.95 : 0.3 + 0.4 * s2;
+                fa = 0.26 + 0.2 * br[i]; fs = 2.4; fh = 0.25 + 0.35 * s2;
               }
               // walking in: everything moves outward from the middle and grows, then is gone past you
               const fz = sstep(0.04, 0.85, hz), grow = 1 + 1.6 * fz * fz;
@@ -984,9 +1000,10 @@ void main(){
             const sea2 = cB;
             if (q < 5) { // the castle and its rock, in fine line
               const [lx, ly] = along(castleL, rankH[i]);
-              rx = cX + lx * cS + gx[i] * 0.0012; ry = cB + ly * cS + gy[i] * 0.0012;
+              const rough = (hsh(Math.floor(rankH[i] * 900)) - 0.5) * 0.007;
+              rx = cX + lx * cS + gx[i] * 0.0015 + rough * cS; ry = cB + ly * cS + gy[i] * 0.0015 + rough * cS * 0.6;
               const rock = ly < 0.425 ? 1 : 0;
-              ra = (rock ? 0.36 : 0.66) * (0.7 + 0.3 * br[i]) * (0.9 + 0.1 * Math.sin(tm * 0.7 + ph[i])); rs = 2.2; rh = rock ? 0.3 + 0.1 * s : 0.62 + 0.08 * s;
+              ra = (rock ? 0.36 : 0.66) * (0.7 + 0.3 * br[i]) * (0.9 + 0.1 * Math.sin(tm * 0.7 + ph[i])); rs = 2.2; rh = rock ? 0.25 + 0.1 * s : 0.45 + 0.08 * s;
             } else if (q < 7) { // the sea: long low swells, the moon's path laid on them
               const d = Math.pow((sy[i] + 1) / 2, 1.3);
               rx = sx[i] * A * 1.06 + 0.02 * Math.sin(tm * 0.25 + ph[i]);
@@ -1000,12 +1017,20 @@ void main(){
               ra = (wide ? 0.05 : 0.03) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
             } else if (q === 8 && i % 40 === 8) { // the moon
               rx = moonX + udx[i] * 0.045; ry = moonY + udy[i] * 0.045;
-              ra = (0.34 + 0.2 * (1 - Math.hypot(udx[i], udy[i]))) * br[i]; rs = 2.4; rh = 0.7 + 0.08 * s;
-            } else if (q === 8) { // candlelight in the windows: the one warm light, flickering
-              const w = CWIN[Math.floor(hsh(i * 0.9) * CWIN.length)], glow = i % 3 === 0;
-              rx = cX + (w[0] + (glow ? 0 : sx[i] * 0.008)) * cS; ry = cB + (w[1] + (glow ? 0.01 : sy[i] * 0.02)) * cS;
-              const fl = 0.75 + 0.25 * Math.sin(tm * (5 + 3 * s) + ph[i] * 5) * Math.sin(tm * 2.3 + ph[i]);
-              ra = (glow ? 0.09 : 0.5) * fl * br[i]; rs = glow ? 20 + 10 * br[i] : 2.2; rh = 0.9; tGold = 1;
+              ra = (0.16 + 0.12 * (1 - Math.hypot(udx[i], udy[i]))) * br[i]; rs = 2.6; rh = 0.6 + 0.08 * s; // a moon behind haze
+            } else if (q === 8) { // fire: light in two arrow slits, and torches with their embers rising into the wind
+              const fl = 0.7 + 0.3 * Math.sin(tm * (6 + 4 * s) + ph[i] * 5) * Math.sin(tm * 2.9 + ph[i]);
+              tGold = 1;
+              if (i % 5 === 0) { const w = CWIN[i % CWIN.length]; rx = cX + (w[0] + sx[i] * 0.003) * cS; ry = cB + (w[1] + 0.025 + sy[i] * 0.022) * cS; ra = 0.55 * fl * br[i]; rs = 2.2; rh = 0.9; }
+              else {
+                const tch = CTORCH[i % CTORCH.length], u = fract(ph[i] / (Math.PI * 2) + tm * (0.18 + 0.25 * s));
+                wrap = u < lastU[i]; lastU[i] = u;
+                const head = u < 0.12;
+                rx = cX + tch[0] * cS + (head ? gx[i] * 0.006 : u * 0.22 * (0.5 + s) + Math.sin(tm * 3 + ph[i]) * 0.012 * u);
+                ry = cB + tch[1] * cS + (head ? Math.abs(gy[i]) * 0.008 : u * 0.3);
+                ra = (head ? 0.7 : 0.45 * (1 - u) * (1 - u)) * fl * br[i]; rs = head ? 2.6 : 1.8; rh = 0.9;
+                if (head && i % 7 === 0) { ra = 0.07 * fl; rs = 18 + 8 * br[i]; }
+              }
             } else { // a few faint stars through the haze
               rx = sx[i] * A * 1.02; ry = -0.1 + ((sy[i] + 1) / 2) * 1.1;
               ra = 0.07 * br[i] * (0.5 + 0.5 * Math.sin(tm * 1.3 + ph[i] * 3)); rs = 1.8; rh = 0.6;
@@ -1433,7 +1458,7 @@ void main(){
       if (LOGRES) { // the forest's colour comes in over the stone; the hilt is gold; big agents are mist, starred ones sparkle
         const fwi = Math.max(fw, forF[i]);
         if (fwi > 0.001) { heat2(h, tmpC, 0); col[o4] += (tmpC[0] - col[o4]) * fwi; col[o4 + 1] += (tmpC[1] - col[o4 + 1]) * fwi; col[o4 + 2] += (tmpC[2] - col[o4 + 2]) * fwi; }
-        const g = goldF[i]; if (g > 0.001) { col[o4] += (0.96 - col[o4]) * g; col[o4 + 1] += (0.76 - col[o4 + 1]) * g; col[o4 + 2] += (0.38 - col[o4 + 2]) * g; }
+        const g = goldF[i]; if (g > 0.001) { col[o4] += (1 - col[o4]) * g; col[o4 + 1] += (0.56 - col[o4 + 1]) * g; col[o4 + 2] += (0.22 - col[o4 + 2]) * g; } // fire, and the hilt's bronze
         soft[i] = i === 0 ? 0 : starF[i] ? 2 : Math.max(sstep(4.5, 9, cs[i]), mk);
         if (mk > 0 && i !== 0) { col[o4 + 3] *= 1 - 0.72 * mk; size[i] *= 1 + 1.5 * mk; }
       }
@@ -1698,31 +1723,14 @@ void main(){
 </script>
 
 <style is:global>
-  /* Logres: the page dressed for the legend. Fell types (17th-century English printing, revived) for headings, Garamond for
-     reading, inscription capitals for labels, old gold for the accent, a large first letter, an asterism between sections,
-     candlelit edges. The live readouts keep their modern type: measurement running through the old world on purpose. */
-  @font-face{font-family:"IM Fell English";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/im-fell-english-latin-400-normal.woff2) format("woff2")}
-  @font-face{font-family:"IM Fell English";font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/im-fell-english-latin-400-italic.woff2) format("woff2")}
-  @font-face{font-family:"EB Garamond";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/eb-garamond-latin-400-normal.woff2) format("woff2")}
-  @font-face{font-family:"EB Garamond";font-style:italic;font-weight:400;font-display:swap;src:url(/fonts/eb-garamond-latin-400-italic.woff2) format("woff2")}
-  @font-face{font-family:"EB Garamond";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/eb-garamond-latin-500-normal.woff2) format("woff2")}
+  /* Logres: the site's own type (no costume fonts; the art carries the grit), a tarnished gold accent, a large first letter,
+     an asterism between sections, Roman numerals on the rail, dark heavy edges and more grain. */
   html:has(.t-bg[data-logres]){
-    --accent:#C2A266;--accent-rgb:194,162,102;--accent-hover:#DCC28C;
+    --accent:#B08F5A;--accent-rgb:176,143,90;--accent-hover:#C9A874;
     --ink:#0A0B0E;--ink-2:#101217;--ink-3:#161920;--bone:#EEEAE0;--warm:#E4DED0;--body:#B9B4A8;--dim:#8C877C;
-    --disp:"IM Fell English",Georgia,serif;--serif:"IM Fell English",Georgia,serif;
-    --text:"EB Garamond",Georgia,serif;--caps:"EB Garamond",Georgia,serif;--mono:"EB Garamond",Georgia,serif;
   }
-  html:has(.t-bg[data-logres]) body{font-size:19px;line-height:1.6}
-  html:has(.t-bg[data-logres]) :is(.h1,.t-h1){font-weight:400;letter-spacing:0;color:#F2ECDD}
-  html:has(.t-bg[data-logres]) .t-belief{font-style:italic}
-  html:has(.t-bg[data-logres]) .t-h2{letter-spacing:0}
-  /* labels as inscriptions: spaced Roman capitals, a touch larger than the mono they replace */
-  html:has(.t-bg[data-logres]) :is(.t-eye,.f-eyebrow,.enav-link,.t-cue,.slit,.t-rail li,.credit time){font-family:"EB Garamond",Georgia,serif;font-weight:500;font-size:13px;letter-spacing:.32em}
-  html:has(.t-bg[data-logres]) .enav-link{font-size:12px;letter-spacing:.34em}
-  /* the readouts stay modern */
-  html:has(.t-bg[data-logres]) .t-hud{font-family:"IBM Plex Mono",ui-monospace,monospace}
   /* the rail counts in Roman numerals */
-  html:has(.t-bg[data-logres]) .t-rail li span::before{font-family:"IM Fell English",Georgia,serif;letter-spacing:.1em;margin-right:.7em}
+  html:has(.t-bg[data-logres]) .t-rail li span::before{margin-right:.7em}
   html:has(.t-bg[data-logres]) .t-rail li[data-a="1"] span::before{content:"I"}
   html:has(.t-bg[data-logres]) .t-rail li[data-a="2"] span::before{content:"II"}
   html:has(.t-bg[data-logres]) .t-rail li[data-a="3"] span::before{content:"III"}
@@ -1730,12 +1738,12 @@ void main(){
   html:has(.t-bg[data-logres]) .t-rail li[data-a="5"] span::before{content:"V"}
   html:has(.t-bg[data-logres]) .t-rail li[data-a="6"] span::before{content:"VI"}
   /* a large first letter on each section's opening paragraph */
-  html:has(.t-bg[data-logres]) .t-card .t-h2 + p::first-letter{float:left;font:400 3.6em/.78 "IM Fell English",Georgia,serif;color:var(--accent);padding:.08em .1em 0 0}
+  html:has(.t-bg[data-logres]) .t-card .t-h2 + p::first-letter{float:left;font:400 3.6em/.78 var(--disp);color:var(--accent);padding:.08em .1em 0 0}
   /* an asterism between the sections after the story */
   html:has(.t-bg[data-logres]) .t-after{position:relative}
-  html:has(.t-bg[data-logres]) .t-after::before{content:"⁂";position:absolute;top:22px;left:50%;transform:translateX(-50%);font:400 22px/1 "IM Fell English",Georgia,serif;color:rgba(var(--accent-rgb),.7);z-index:2}
+  html:has(.t-bg[data-logres]) .t-after::before{content:"⁂";position:absolute;top:22px;left:50%;transform:translateX(-50%);font:400 22px/1 var(--disp);color:rgba(var(--accent-rgb),.7);z-index:2}
   /* candlelit edges, and the dark of the page in the colour of the night */
-  html:has(.t-bg[data-logres]) .t-bg .t-grain{box-shadow:inset 0 0 280px 110px rgba(3,4,6,.72)}
+  html:has(.t-bg[data-logres]) .t-bg .t-grain{opacity:.16;box-shadow:inset 0 0 300px 130px rgba(2,3,4,.8)}
   html:has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
   /* the hero: words on the left, the castle on the right */
   @media (min-width:701px){
