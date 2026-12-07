@@ -41,6 +41,7 @@ const home = page === 'home';
   <canvas id="swarm"></canvas>
   {home && <div class="t-sky"></div>}
   {home && paint && <div class="t-scrim"></div>}
+  {home && logres && <div class="t-castle"></div>}
   <div class="t-shade"></div>
   <div class="t-grain"></div>
 </div>
@@ -99,6 +100,12 @@ const home = page === 'home';
   /* logres: a cold night, no dusk; the mist is the light */
   .t-bg[data-logres]{background:#08090C}
   .t-bg[data-logres] .t-sky{display:none}
+  /* logres: Tintagel itself, under the particles (screened, so the swarm's light adds to it), fading as you walk in.
+     Its crop must match tintCover() in the script: cover, 62% across on wide screens, 70% on tall ones. */
+  .t-castle{position:absolute;inset:0;background:url(/img/logres-tintagel.webp) 62% 50%/cover no-repeat;mix-blend-mode:screen;
+    opacity:calc(.85 - var(--hz,0) * 1.5);pointer-events:none;
+    -webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.4) 30%,#000 56%);mask-image:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,.4) 30%,#000 56%)}
+  @media (max-aspect-ratio:23/20){.t-castle{background-image:url(/img/logres-tintagel-s.webp);background-position:70% 50%;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.35) 45%,#000 75%);mask-image:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,.35) 45%,#000 75%)}}
   .t-bg[data-logres] .t-shade{background:linear-gradient(90deg,rgba(7,8,11,.88) 0%,rgba(7,8,11,.66) 28%,rgba(7,8,11,.14) 50%,rgba(7,8,11,0) 62%)}
   /* a dark wash under the hero's words; it lifts as you scroll into the stars */
   .t-scrim{position:absolute;inset:0;pointer-events:none;opacity:calc(1 - var(--hz, 0) * 1.4);transition:opacity .4s ease;
@@ -136,6 +143,7 @@ const home = page === 'home';
 </style>
 
 <script>
+  import { TINT_EDGE, TINT_FIRE } from '../lib/tintagel-points';
   const root = document.documentElement;
   const bg = document.querySelector<HTMLElement>('.t-bg');
   const canvas = document.querySelector<HTMLCanvasElement>('#swarm');
@@ -852,6 +860,13 @@ void main(){
       ta = (spk ? 0.55 : 0.12) * br[i] * amt * (0.55 + 0.45 * Math.sin(tm * (0.8 + s) + ph[i] * 3)); ts = spk ? 9 + 8 * br[i] : 1.8; th = 0.9 + 0.1 * s; return 0.8;
     }
 
+    // logres: where a point of the Tintagel picture lands on screen, cropped exactly as the CSS crops it (cover; 62% across
+    // on wide screens, 70% on tall ones; centred vertically)
+    const TIA = 2720 / 1536;
+    function tintCover(u: number, v: number): [number, number] {
+      const iw = Math.max(W, H * TIA), ih = iw / TIA, px = wide ? 0.62 : 0.7;
+      return [wx((W - iw) * px + u * iw), wy((H - ih) * 0.5 + v * ih)];
+    }
     // the white stag, in fine line: body and legs (facing left), the far legs, and two branched antlers
     const STAG: number[][][] = [
       [[-0.62, 0.38], [-0.6, 0.33], [-0.5, 0.3], [-0.4, 0.2], [-0.36, 0.02], [-0.34, -0.45], [-0.33, -0.52], [-0.29, -0.52], [-0.28, -0.1], [0.05, -0.12], [0.22, -0.1], [0.24, -0.5], [0.25, -0.56], [0.3, -0.56], [0.33, -0.3], [0.36, -0.1], [0.4, 0.1], [0.45, 0.17], [0.3, 0.22], [-0.05, 0.2], [-0.25, 0.26], [-0.33, 0.4], [-0.42, 0.5], [-0.36, 0.61], [-0.44, 0.55], [-0.52, 0.48], [-0.62, 0.38]],
@@ -884,46 +899,6 @@ void main(){
     const lineSet = (set: number[][][]) => { const seg: number[][] = []; let L = 0; for (const pl of set) for (let k = 0; k < pl.length - 1; k++) { const a = pl[k], b = pl[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a[0], a[1], b[0], b[1], L, l]); L += l; } return { seg, L }; };
     const swordL = lineSet(SWORD), armL = lineSet(ARM);
 
-    // Tintagel as a fortress, not a fairy tale: a crag out of the sea, a low curtain wall with broken battlements, square
-    // flanking towers, a squat Norman keep with corner buttresses and a raised corner turret, arrow slits, a gate with its
-    // portcullis, and courses of rough stone. Every line is a little uneven. Units: the crag's foot at sea level is y 0.
-    const CASTLE: number[][][] = (() => {
-      const P: number[][][] = [];
-      P.push([[-0.62, 0], [-0.57, 0.06], [-0.51, 0.1], [-0.49, 0.19], [-0.44, 0.26], [-0.47, 0.33], [-0.41, 0.42], [0.43, 0.42], [0.46, 0.33], [0.5, 0.25], [0.48, 0.17], [0.54, 0.09], [0.6, 0]]);
-      P.push([[-0.42, 0.18], [-0.22, 0.2], [-0.02, 0.17]], [[0.1, 0.29], [0.28, 0.27], [0.42, 0.28]], [[-0.32, 0.08], [-0.06, 0.06]], [[0.18, 0.1], [0.46, 0.12]], [[-0.15, 0.34], [0.05, 0.36]], [[-0.36, 0.3], [-0.25, 0.25]]);
-      const crenel = (x0: number, x1: number, y: number, m: number, h: number, seed: number) => {
-        const out: number[][][] = []; let cur: number[][] = [[x0, y]]; const n = Math.round((x1 - x0) / m);
-        for (let k = 0; k < n; k++) {
-          const xa = x0 + ((x1 - x0) * k) / n, xb = x0 + ((x1 - x0) * (k + 1)) / n;
-          if (k % 2 === 0) {
-            if (hsh(seed + k * 1.7) < 0.18) { cur.push([xb, y - 0.006]); continue; }      // a merlon fallen away
-            const hh = h * (0.6 + 0.5 * hsh(seed + k * 3.1));
-            cur.push([xa, y + hh], [xb, y + hh * (0.85 + 0.2 * hsh(seed + k))], [xb, y]);
-          } else cur.push([xb, y]);
-        }
-        out.push(cur); return out;
-      };
-      const rect = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x0, y1]] as number[][];
-      // curtain wall and its broken battlements
-      P.push(...crenel(-0.32, 0.3, 0.5, 0.034, 0.028, 1));
-      P.push([[-0.32, 0.42], [-0.32, 0.5]], [[0.3, 0.42], [0.3, 0.5]]);
-      // square flanking towers, flat and battlemented
-      P.push([[-0.45, 0.42], [-0.45, 0.66]], [[-0.32, 0.42], [-0.32, 0.66]], ...crenel(-0.455, -0.315, 0.66, 0.028, 0.03, 7));
-      P.push([[0.3, 0.42], [0.3, 0.62]], [[0.43, 0.42], [0.43, 0.62]], ...crenel(0.295, 0.435, 0.62, 0.028, 0.03, 11));
-      // the keep: squat and thick, buttressed at its corners, battlemented, a raised corner turret
-      P.push([[-0.19, 0.5], [-0.19, 0.9]], [[0.19, 0.5], [0.19, 0.9]], [[-0.165, 0.5], [-0.165, 0.9]], [[0.165, 0.5], [0.165, 0.9]], [[-0.02, 0.5], [-0.02, 0.88]]);
-      P.push(...crenel(-0.2, 0.12, 0.9, 0.03, 0.03, 17), [[0.12, 0.9], [0.12, 0.99]], [[0.2, 0.9], [0.2, 0.99]], ...crenel(0.115, 0.205, 0.99, 0.022, 0.026, 23));
-      // courses of stone, broken
-      for (let k = 0; k < 6; k++) { const y = 0.56 + k * 0.055, x0 = -0.16 + hsh(k * 9.1) * 0.08; P.push([[x0, y], [x0 + 0.06 + hsh(k * 4.3) * 0.08, y + 0.004]]); }
-      // arrow slits, and a round-headed gate with its portcullis
-      for (const [x, y] of [[-0.09, 0.78], [0.07, 0.78], [-0.09, 0.64], [0.07, 0.64], [-0.385, 0.57], [0.365, 0.54]]) P.push(rect(x - 0.003, y, x + 0.003, y + 0.05));
-      const gate: number[][] = [[-0.06, 0.42], [-0.06, 0.465]]; for (let k = 1; k < 8; k++) { const a = Math.PI - (Math.PI * k) / 8; gate.push([Math.cos(a) * 0.04 - 0.02, 0.465 + Math.sin(a) * 0.04]); } gate.push([0.02, 0.465], [0.02, 0.42]);
-      P.push(gate, [[-0.045, 0.42], [-0.045, 0.49]], [[-0.02, 0.42], [-0.02, 0.5]], [[0.005, 0.42], [0.005, 0.49]], [[-0.058, 0.45], [0.018, 0.45]], [[-0.054, 0.475], [0.014, 0.475]]);
-      return P;
-    })();
-    const castleL = lineSet(CASTLE);
-    const CWIN = [[-0.09, 0.8], [0.07, 0.66]];          // two slits with fire behind them
-    const CTORCH = [[-0.34, 0.69], [0.12, 1.03], [-0.07, 0.52]]; // torches on the tower, the turret and by the gate
     function along(set: { seg: number[][]; L: number }, f: number): [number, number] {
       const want = f * set.L; let lo = 0, hi = set.seg.length - 1;
       while (lo < hi) { const m = (lo + hi + 1) >> 1; if (set.seg[m][4] <= want) lo = m; else hi = m - 1; }
@@ -946,7 +921,7 @@ void main(){
             // moon off the island and its path on the water. Scrolling, the whole scene loosens into mist, and the player waits.
             const imgW = Math.max(2 * A * 1.04, 2.1), imgH = Math.min(imgW / 3.3, 1.05), x0 = wide ? -imgW / 2 : -imgW * 0.42, base = -1.02;
             tintTable(imgW, imgH);
-            const z = hz, sink = z * 0.6, zs = sstep(0.1, 0.75, z);
+            const z = hz, sink = 0, zs = sstep(0.1, 0.75, z); // the picture doesn't move, so neither do its traces
             const seaY = base + SEA * imgH, moonX = wide ? A * 0.2 : A * 0.5, moonY = wide ? 0.68 : 0.88;
             if (i % 20 >= 10 && i !== 0) {
               // the doorway into the wood: two great trees at the edges of the screen, their branches arching overhead in
@@ -995,45 +970,34 @@ void main(){
             }
             const q = i % 20;
             let rx: number, ry: number, ra: number, rs: number, rh: number;
-            // the castle on its crag, as the legend has it, large on the right (on phones, below the words)
-            const cX = wide ? A * 0.47 : 0, cB = wide ? -0.6 : -0.93, cS = wide ? Math.min(1.12, A * 0.7) : Math.min(0.4, A * 0.9);
-            const sea2 = cB;
-            if (q < 5) { // the castle and its rock, in fine line
-              const [lx, ly] = along(castleL, rankH[i]);
-              const rough = (hsh(Math.floor(rankH[i] * 900)) - 0.5) * 0.007;
-              rx = cX + lx * cS + gx[i] * 0.0015 + rough * cS; ry = cB + ly * cS + gy[i] * 0.0015 + rough * cS * 0.6;
-              const rock = ly < 0.425 ? 1 : 0;
-              ra = (rock ? 0.36 : 0.66) * (0.7 + 0.3 * br[i]) * (0.9 + 0.1 * Math.sin(tm * 0.7 + ph[i])); rs = 2.2; rh = rock ? 0.25 + 0.1 * s : 0.45 + 0.08 * s;
-            } else if (q < 7) { // the sea: long low swells, the moon's path laid on them
-              const d = Math.pow((sy[i] + 1) / 2, 1.3);
-              rx = sx[i] * A * 1.06 + 0.02 * Math.sin(tm * 0.25 + ph[i]);
-              ry = sea2 - 0.01 - d * (sea2 + 1.04) + 0.006 * Math.sin(rx * 9 + tm * 0.8 + d * 6);
-              const path = Math.exp(-(((rx - moonX) / (0.05 + 0.16 * d)) ** 2));
-              ra = (0.05 + 0.5 * path * (0.5 + 0.5 * Math.sin(tm * 2.3 + ph[i] * 5))) * br[i] * (1 - 0.5 * d); rs = 2 + path; rh = 0.45 + 0.25 * path;
-            } else if (q === 7) { // mist on the water and at the foot of the crag, drifting
+            // Tintagel is the picture under the swarm; the swarm traces it: its battlements, keep, cliffs and sea stacks,
+            // spray coming off the rocks, embers rising from its braziers into the wind, and mist low on the water
+            const nE = TINT_EDGE.length / 2;
+            if (q < 5) { // on the picture's edges, each agent its own point
+              const k = (Math.floor(i / 20) * 5 + q) % nE, [ex, ey] = tintCover(TINT_EDGE[k * 2], TINT_EDGE[k * 2 + 1]);
+              rx = ex + 0.0015 * Math.sin(tm * 0.9 + ph[i]); ry = ey + 0.0015 * Math.cos(tm * 0.8 + ph[i]);
+              const castle = TINT_EDGE[k * 2 + 1] < 0.52 && TINT_EDGE[k * 2] > 0.26;
+              ra = (castle ? 0.75 : 0.45) * br[i] * (0.7 + 0.3 * Math.sin(tm * (0.6 + s) + ph[i] * 3)); rs = castle ? 2.4 : 2.1; rh = castle ? 0.5 + 0.1 * s : 0.3 + 0.12 * s;
+            } else if (q < 7) { // spray off the rocks below, rising and blown away
+              const k = (Math.floor(i / 20) * 7 + q) % nE; let su = TINT_EDGE[k * 2], sv = TINT_EDGE[k * 2 + 1];
+              if (sv < 0.45 || su > 0.48) { su = 0.08 + 0.36 * fract(ph[i] * 0.7); sv = 0.5 + 0.45 * fract(ph[i] * 1.3); }
+              const [bx, by] = tintCover(su, sv), u = fract(ph[i] / (Math.PI * 2) + tm * (0.12 + 0.2 * s));
+              wrap = u < lastU[i]; lastU[i] = u;
+              rx = bx + u * 0.12 * (0.5 + s); ry = by + u * 0.16 - u * u * 0.08;
+              ra = 0.3 * Math.sin(Math.PI * u) * br[i]; rs = 1.8; rh = 0.55 + 0.2 * s;
+            } else if (q === 7) { // mist low on the water, drifting
               const e = (sy[i] + 1) / 2;
               rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]);
-              ry = sea2 + e * e * 0.26 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
-              ra = (wide ? 0.05 : 0.03) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
-            } else if (q === 8 && i % 40 === 8) { // the moon
-              rx = moonX + udx[i] * 0.045; ry = moonY + udy[i] * 0.045;
-              ra = (0.16 + 0.12 * (1 - Math.hypot(udx[i], udy[i]))) * br[i]; rs = 2.6; rh = 0.6 + 0.08 * s; // a moon behind haze
-            } else if (q === 8) { // fire: light in two arrow slits, and torches with their embers rising into the wind
-              const fl = 0.7 + 0.3 * Math.sin(tm * (6 + 4 * s) + ph[i] * 5) * Math.sin(tm * 2.9 + ph[i]);
-              tGold = 1;
-              if (i % 5 === 0) { const w = CWIN[i % CWIN.length]; rx = cX + (w[0] + sx[i] * 0.003) * cS; ry = cB + (w[1] + 0.025 + sy[i] * 0.022) * cS; ra = 0.55 * fl * br[i]; rs = 2.2; rh = 0.9; }
-              else {
-                const tch = CTORCH[i % CTORCH.length], u = fract(ph[i] / (Math.PI * 2) + tm * (0.18 + 0.25 * s));
-                wrap = u < lastU[i]; lastU[i] = u;
-                const head = u < 0.12;
-                rx = cX + tch[0] * cS + (head ? gx[i] * 0.006 : u * 0.22 * (0.5 + s) + Math.sin(tm * 3 + ph[i]) * 0.012 * u);
-                ry = cB + tch[1] * cS + (head ? Math.abs(gy[i]) * 0.008 : u * 0.3);
-                ra = (head ? 0.7 : 0.45 * (1 - u) * (1 - u)) * fl * br[i]; rs = head ? 2.6 : 1.8; rh = 0.9;
-                if (head && i % 7 === 0) { ra = 0.07 * fl; rs = 18 + 8 * br[i]; }
-              }
-            } else { // a few faint stars through the haze
-              rx = sx[i] * A * 1.02; ry = -0.1 + ((sy[i] + 1) / 2) * 1.1;
-              ra = 0.07 * br[i] * (0.5 + 0.5 * Math.sin(tm * 1.3 + ph[i] * 3)); rs = 1.8; rh = 0.6;
+              ry = -1.02 + e * e * 0.4 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
+              ra = (wide ? 0.04 : 0.03) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
+            } else { // fire: embers from the braziers, carried up and off to the right by the wind
+              const tot = TINT_FIRE.reduce((t, f) => t + f[2], 0); let pick = fract(ph[i] * 7.31) * tot, f = TINT_FIRE[0];
+              for (const g of TINT_FIRE) { pick -= g[2]; if (pick <= 0) { f = g; break; } }
+              const [fx0, fy0] = tintCover(f[0], f[1]), u = fract(ph[i] / (Math.PI * 2) + tm * (0.16 + 0.24 * s));
+              wrap = u < lastU[i]; lastU[i] = u;
+              const fl = 0.7 + 0.3 * Math.sin(tm * (6 + 4 * s) + ph[i] * 5);
+              rx = fx0 + u * 0.18 * (0.5 + s) + Math.sin(tm * 2.7 + ph[i]) * 0.012 * u; ry = fy0 + u * 0.32;
+              ra = 0.6 * (1 - u) * (1 - u) * fl * br[i] * sstep(0, 0.04, u); rs = 1.9; rh = 0.9; tGold = 1;
             }
             ry -= sink;
             tz = 0;
