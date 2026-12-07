@@ -884,6 +884,29 @@ void main(){
     ];
     const lineSet = (set: number[][][]) => { const seg: number[][] = []; let L = 0; for (const pl of set) for (let k = 0; k < pl.length - 1; k++) { const a = pl[k], b = pl[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push([a[0], a[1], b[0], b[1], L, l]); L += l; } return { seg, L }; };
     const swordL = lineSet(SWORD), armL = lineSet(ARM);
+
+    // Tintagel as the legend has it: a crag out of the sea, a curtain wall with battlements and a gate, a round tower at each
+    // end under a conical roof, a tall keep behind with its own battlements and a corner turret, arched windows. Units: the
+    // crag's foot at sea level is y 0, the keep's turret reaches about 1.1.
+    const CASTLE: number[][][] = (() => {
+      const P: number[][][] = [];
+      P.push([[-0.62, 0], [-0.56, 0.07], [-0.5, 0.11], [-0.48, 0.2], [-0.43, 0.27], [-0.45, 0.34], [-0.39, 0.42], [0.41, 0.42], [0.44, 0.34], [0.49, 0.26], [0.47, 0.18], [0.53, 0.1], [0.6, 0]]);
+      P.push([[-0.42, 0.18], [-0.22, 0.2], [-0.02, 0.17]], [[0.1, 0.29], [0.28, 0.27], [0.42, 0.28]], [[-0.32, 0.08], [-0.06, 0.06]], [[0.18, 0.1], [0.46, 0.12]], [[-0.15, 0.34], [0.05, 0.36]]);
+      const crenel = (x0: number, x1: number, y: number, m: number, h: number) => { const pts: number[][] = []; const n = Math.round((x1 - x0) / m); for (let k = 0; k <= n; k++) { const x = x0 + ((x1 - x0) * k) / n; if (k % 2) { pts.push([x, y]); pts.push([x, y + h]); } else { pts.push([x, y + h]); pts.push([x, y]); } } return pts; };
+      const arch = (cx: number, y0: number, w: number, h: number) => { const pts: number[][] = [[cx - w / 2, y0], [cx - w / 2, y0 + h]]; for (let k = 1; k < 8; k++) { const a = Math.PI - (Math.PI * k) / 8; pts.push([cx + Math.cos(a) * w / 2, y0 + h + Math.sin(a) * w / 2]); } pts.push([cx + w / 2, y0 + h], [cx + w / 2, y0]); return pts; };
+      // curtain wall between the towers, battlements along its top, a gate in it
+      P.push([[-0.26, 0.42], [-0.26, 0.52]], [[0.26, 0.42], [0.26, 0.52]], crenel(-0.26, 0.26, 0.52, 0.026, 0.025), arch(-0.16, 0.42, 0.06, 0.035));
+      // the round towers and their roofs
+      P.push([[-0.36, 0.42], [-0.36, 0.68], [-0.26, 0.68], [-0.26, 0.42]], [[-0.375, 0.68], [-0.31, 0.83], [-0.245, 0.68]], arch(-0.31, 0.58, 0.022, 0.03));
+      P.push([[0.26, 0.42], [0.26, 0.72], [0.36, 0.72], [0.36, 0.42]], [[0.245, 0.72], [0.31, 0.88], [0.375, 0.72]], arch(0.31, 0.62, 0.022, 0.03));
+      // the keep behind the wall, its battlements, its turret
+      P.push([[-0.09, 0.55], [-0.09, 0.9]], [[0.11, 0.55], [0.11, 0.9]], crenel(-0.1, 0.12, 0.9, 0.022, 0.03));
+      P.push([[0.07, 0.93], [0.07, 1.0], [0.13, 1.0], [0.13, 0.93]], [[0.062, 1.0], [0.1, 1.1], [0.138, 1.0]]);
+      P.push(arch(-0.01, 0.7, 0.024, 0.04), arch(0.05, 0.7, 0.024, 0.04), arch(0.02, 0.58, 0.022, 0.03));
+      return P;
+    })();
+    const castleL = lineSet(CASTLE);
+    const CWIN = [[-0.01, 0.725], [0.05, 0.725], [0.02, 0.6], [-0.31, 0.6], [0.31, 0.64]];
     function along(set: { seg: number[][]; L: number }, f: number): [number, number] {
       const want = f * set.L; let lo = 0, hi = set.seg.length - 1;
       while (lo < hi) { const m = (lo + hi + 1) >> 1; if (set.seg[m][4] <= want) lo = m; else hi = m - 1; }
@@ -907,13 +930,13 @@ void main(){
             const imgW = Math.max(2 * A * 1.04, 2.1), imgH = Math.min(imgW / 3.3, 1.05), x0 = wide ? -imgW / 2 : -imgW * 0.42, base = -1.02;
             tintTable(imgW, imgH);
             const z = hz, sink = z * 0.6, zs = sstep(0.1, 0.75, z);
-            const seaY = base + SEA * imgH, moonX = wide ? A * 0.56 : 0, moonY = wide ? 0.3 : 0.9;
+            const seaY = base + SEA * imgH, moonX = wide ? A * 0.2 : A * 0.5, moonY = wide ? 0.68 : 0.88;
             if (i % 20 >= 10 && i !== 0) {
               // the doorway into the wood: two great trees at the edges of the screen, their branches arching overhead in
               // glitter, light falling from the arch, undergrowth in the near corners. Tintagel is what you see through it.
               // Scrolling walks you in: the doorway opens past you and the wood's light rushes by.
               const k0 = i % 20 - 10, k = k0 === 0 ? 0 : k0 === 1 ? 1 : k0 < 8 ? 2 : k0 === 8 ? 5 : 6, side = i & 1 ? 1 : -1, s2 = sens[i];
-              const tX = side * A * (wide ? 0.88 : 0.95), tw = wide ? 0.2 : 0.1, archY = wide ? 0.84 : 0.9;
+              const tX = side * A * (wide ? (side > 0 ? 0.98 : 0.9) : 0.97), tw = wide ? 0.2 : 0.1, archY = wide ? 0.84 : 0.9;
               let fx: number, fy: number, fa: number, fs: number, fh: number, ret = 1;
               tFor = 1;
               if (k === 0) { // the trunk: two edges, leaning in toward the top, with a few lines of bark between them
@@ -954,40 +977,42 @@ void main(){
               tx = fx * grow; ty = (fy - 0.1) * grow + 0.1; tz = 0;
               ta = fa * (1 - sstep(0.55, 1, hz)); ts = fs * (1 + 0.8 * fz); th = fh; return ret;
             }
-            const q = i % 10;
+            const q = i % 20;
             let rx: number, ry: number, ra: number, rs: number, rh: number;
-            if (q < 4) { // the outline
-              const u = tlu[Math.min(TLN - 1, Math.floor(rankH[i] * (TLN - 1)))], hgt = tintAt(u);
-              rx = x0 + u * imgW + gx[i] * 0.0015; ry = base + hgt * imgH - Math.abs(gy[i]) * 0.003;
-              const water = hgt < SEA + 0.012 ? 0.35 : 1;
-              ra = (0.36 + 0.22 * br[i]) * water * (0.88 + 0.12 * Math.sin(tm * 0.7 + ph[i])); rs = 2.3; rh = 0.5 + 0.12 * s;
-            } else if (q < 7) { // the rock
-              const u = (sx[i] + 1) / 2, top = tintAt(u), d = Math.pow((sy[i] + 1) / 2, 1.5);
-              rx = x0 + u * imgW;
-              if (top < SEA + 0.02) { ry = seaY - d * (seaY + 1.04); ra = 0.03 * br[i]; rs = 2; rh = 0.3; }
-              else { ry = base + (top - 0.01 - d * (top - SEA)) * imgH; ra = 0.22 * Math.pow(1 - d, 1.2) * br[i]; rs = 2.2; rh = 0.16 + 0.12 * (1 - d); }
-            } else if (q === 7) { // the sea: long low swells, the moon's path laid on them
+            // the castle on its crag, as the legend has it, large on the right (on phones, below the words)
+            const cX = wide ? A * 0.47 : 0, cB = wide ? -0.6 : -0.93, cS = wide ? Math.min(1.12, A * 0.7) : Math.min(0.4, A * 0.9);
+            const sea2 = cB;
+            if (q < 5) { // the castle and its rock, in fine line
+              const [lx, ly] = along(castleL, rankH[i]);
+              rx = cX + lx * cS + gx[i] * 0.0012; ry = cB + ly * cS + gy[i] * 0.0012;
+              const rock = ly < 0.425 ? 1 : 0;
+              ra = (rock ? 0.36 : 0.66) * (0.7 + 0.3 * br[i]) * (0.9 + 0.1 * Math.sin(tm * 0.7 + ph[i])); rs = 2.2; rh = rock ? 0.3 + 0.1 * s : 0.62 + 0.08 * s;
+            } else if (q < 7) { // the sea: long low swells, the moon's path laid on them
               const d = Math.pow((sy[i] + 1) / 2, 1.3);
               rx = sx[i] * A * 1.06 + 0.02 * Math.sin(tm * 0.25 + ph[i]);
-              ry = seaY - 0.01 - d * (seaY + 1.04) + 0.006 * Math.sin(rx * 9 + tm * 0.8 + d * 6);
+              ry = sea2 - 0.01 - d * (sea2 + 1.04) + 0.006 * Math.sin(rx * 9 + tm * 0.8 + d * 6);
               const path = Math.exp(-(((rx - moonX) / (0.05 + 0.16 * d)) ** 2));
               ra = (0.05 + 0.5 * path * (0.5 + 0.5 * Math.sin(tm * 2.3 + ph[i] * 5))) * br[i] * (1 - 0.5 * d); rs = 2 + path; rh = 0.45 + 0.25 * path;
-            } else if (q === 8) { // the mist, pooled at the foot of the cliffs and in the chasm, drifting
+            } else if (q === 7) { // mist on the water and at the foot of the crag, drifting
               const e = (sy[i] + 1) / 2;
-              rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]) + tm * 0.004 * (0.5 + s);
-              rx = ((rx / (A * 1.12) + 1) % 2 + 2) % 2 * A * 1.12 - A * 1.12;
-              ry = seaY + 0.01 + e * e * (0.32 + 0.1 * Math.sin(rx * 3 + tm * 0.05)) + 0.02 * Math.sin(tm * 0.11 + ph[i]);
-              ra = (wide ? 0.05 : 0.028) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
-            } else if (i % 20 === 9) { // the moon
+              rx = sx[i] * A * 1.12 + 0.12 * Math.sin(tm * 0.03 + ph[i]);
+              ry = sea2 + e * e * 0.26 + 0.02 * Math.sin(tm * 0.11 + ph[i]);
+              ra = (wide ? 0.05 : 0.03) * br[i] * (1 - e * 0.7); rs = 30 + 34 * br[i]; rh = 0.4 + 0.2 * s;
+            } else if (q === 8 && i % 40 === 8) { // the moon
               rx = moonX + udx[i] * 0.045; ry = moonY + udy[i] * 0.045;
               ra = (0.34 + 0.2 * (1 - Math.hypot(udx[i], udy[i]))) * br[i]; rs = 2.4; rh = 0.7 + 0.08 * s;
+            } else if (q === 8) { // candlelight in the windows: the one warm light, flickering
+              const w = CWIN[Math.floor(hsh(i * 0.9) * CWIN.length)], glow = i % 3 === 0;
+              rx = cX + (w[0] + (glow ? 0 : sx[i] * 0.008)) * cS; ry = cB + (w[1] + (glow ? 0.01 : sy[i] * 0.02)) * cS;
+              const fl = 0.75 + 0.25 * Math.sin(tm * (5 + 3 * s) + ph[i] * 5) * Math.sin(tm * 2.3 + ph[i]);
+              ra = (glow ? 0.09 : 0.5) * fl * br[i]; rs = glow ? 20 + 10 * br[i] : 2.2; rh = 0.9; tGold = 1;
             } else { // a few faint stars through the haze
-              rx = sx[i] * A * 1.02; ry = base + imgH * 0.75 + ((sy[i] + 1) / 2) * (1 - (base + imgH * 0.75));
+              rx = sx[i] * A * 1.02; ry = -0.1 + ((sy[i] + 1) / 2) * 1.1;
               ra = 0.07 * br[i] * (0.5 + 0.5 * Math.sin(tm * 1.3 + ph[i] * 3)); rs = 1.8; rh = 0.6;
             }
             ry -= sink;
             tz = 0;
-            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 4 ? 1 : 0.8; }
+            if (zs <= 0) { tx = rx; ty = ry; ta = ra; ts = rs; th = rh; return q < 5 ? 1 : 0.8; }
             if (i === 0) { const g = stage(1), e = sstep(0.35, 1, z); tx = rx + (g[0] - rx) * e; ty = ry + (g[1] - ry) * e; ta = ra + (1 - ra) * e; ts = rs + 18 * e; th = rh + (0.1 - rh) * e; return 3; }
             // into the mist: everything loosens into a slow fog filling the screen
             const mxp = sx[i] * A * 1.08 + 0.1 * Math.sin(tm * 0.05 + ph[i]), myp = sy[i] * 1.04 + 0.08 * Math.cos(tm * 0.04 + sx[i] * 3);
@@ -1712,4 +1737,10 @@ void main(){
   /* candlelit edges, and the dark of the page in the colour of the night */
   html:has(.t-bg[data-logres]) .t-bg .t-grain{box-shadow:inset 0 0 280px 110px rgba(3,4,6,.72)}
   html:has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
+  /* the hero: words on the left, the castle on the right */
+  @media (min-width:701px){
+    html:has(.t-bg[data-logres]) .t-hero-in{align-items:flex-start;text-align:left;margin-left:max(24px,calc(50% - 600px));margin-right:auto;max-width:min(560px,44vw)}
+    html:has(.t-bg[data-logres]) .t-hero-in .t-cue{align-items:flex-start}
+    html:has(.t-bg[data-logres]) .t-hero-in .t-h1{font-size:clamp(56px,6vw,92px);line-height:1}
+  }
 </style>
