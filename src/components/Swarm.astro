@@ -137,7 +137,7 @@ const home = page === 'home';
 
 <script>
   // the build this script came from, on the page for debugging (and so a new build always gets a new file name)
-  document.documentElement.dataset.swarm = '2026-12-09-logres-main';
+  document.documentElement.dataset.swarm = '2026-12-09-logres-main-2';
   const root = document.documentElement;
   const bg = document.querySelector<HTMLElement>('.t-bg');
   const canvas = document.querySelector<HTMLCanvasElement>('#swarm');
@@ -1684,10 +1684,4 @@ void main(){
   html:not([data-theme="light"]):has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
   /* the old amber washes read as brown smudges in the night wood */
   html:not([data-theme="light"]):has(.t-bg[data-logres]) .glows{display:none}
-  /* the hero: words on the left, the castle on the right */
-  @media (min-width:701px){
-    html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-hero-in{align-items:flex-start;text-align:left;margin-left:max(24px,calc(50% - 600px));margin-right:auto;max-width:min(560px,44vw)}
-    html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-hero-in .t-cue{align-items:flex-start}
-    html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-hero-in .t-h1{font-size:clamp(56px,6vw,92px);line-height:1}
-  }
 </style>
