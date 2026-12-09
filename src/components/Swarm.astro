@@ -137,7 +137,7 @@ const home = page === 'home';
 
 <script>
   // the build this script came from, on the page for debugging (and so a new build always gets a new file name)
-  document.documentElement.dataset.swarm = '2026-12-07-logres-4';
+  document.documentElement.dataset.swarm = '2026-12-09-logres-main';
   const root = document.documentElement;
   const bg = document.querySelector<HTMLElement>('.t-bg');
   const canvas = document.querySelector<HTMLCanvasElement>('#swarm');
@@ -149,7 +149,7 @@ const home = page === 'home';
   const PAGE = (bg?.dataset.page || 'home') as string, HOME = PAGE === 'home', PAINT = bg?.dataset.paint === '1', LOGRES = bg?.dataset.logres === '1';
     // the reading pages (every article and every work story) are for reading: their painting is laid down once and stays still;
     // only the painted underlines still answer the pointer
-    const STATIC = PAINT && (PAGE === 'article' || PAGE === 'story');
+    const STATIC = (PAINT || LOGRES) && (PAGE === 'article' || PAGE === 'story');
     let stillAct = -1;
   if (bg && canvas && (steps.length || !HOME)) {
     const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1320,7 +1320,7 @@ void main(){
       const cursor = mOn && !snap ? (act === 5 ? 1 : act === 4 ? 0.15 : 0.45) : 0, rad = act === 5 ? 0.32 : 0.22, r2 = rad * rad;
       const flowAmt = act === 5 ? 0.55 : act === 0 || act === 11 ? 0.08 : act === 3 ? 0.25 : 0.12;
       const dec = snap ? 1 : Math.min(1, dt * 2.6);
-      if (LOGRES) { const FW: Record<number, number> = { 0: 0.85, 3: 0.55, 4: 0.45, 5: 1, 6: 1, 7: 0.3, 8: 0.25, 10: 0.25, 11: 0.65 }; fw += ((FW[act] ?? 0) - fw) * (snap ? 1 : Math.min(1, dt * 1.2)); }
+      if (LOGRES) { const FW: Record<number, number> = { 0: 0.85, 3: 0.55, 4: 0.45, 5: 1, 6: 1, 7: 0.3, 8: 0.25, 10: 0.25, 11: 0.65 }; fw += ((FW[act] ?? (act >= 20 ? 0.6 : 0)) - fw) * (snap ? 1 : Math.min(1, dt * 1.2)); }
       if (LOGRES && HOME) {
         if (act !== mistAct) { if (mistAct >= 0 && !snap) mistT = tm; mistAct = act; }
         const ma = tm - mistT; mk = sstep(0, 0.3, ma) * (1 - sstep(0.9, 2.6, ma));
@@ -1662,30 +1662,32 @@ void main(){
 <style is:global>
   /* Logres: the site's own type (no costume fonts; the art carries the grit), a tarnished gold accent, a large first letter,
      an asterism between sections, Roman numerals on the rail, dark heavy edges and more grain. */
-  html:has(.t-bg[data-logres]){
+  html:not([data-theme="light"]):has(.t-bg[data-logres]){
     --accent:#B08F5A;--accent-rgb:176,143,90;--accent-hover:#C9A874;
     --ink:#0A0B0E;--ink-2:#101217;--ink-3:#161920;--bone:#EEEAE0;--warm:#E4DED0;--body:#B9B4A8;--dim:#8C877C;
   }
   /* the rail counts in Roman numerals */
-  html:has(.t-bg[data-logres]) .t-rail li span::before{margin-right:.7em}
-  html:has(.t-bg[data-logres]) .t-rail li[data-a="1"] span::before{content:"I"}
-  html:has(.t-bg[data-logres]) .t-rail li[data-a="2"] span::before{content:"II"}
-  html:has(.t-bg[data-logres]) .t-rail li[data-a="3"] span::before{content:"III"}
-  html:has(.t-bg[data-logres]) .t-rail li[data-a="4"] span::before{content:"IV"}
-  html:has(.t-bg[data-logres]) .t-rail li[data-a="5"] span::before{content:"V"}
-  html:has(.t-bg[data-logres]) .t-rail li[data-a="6"] span::before{content:"VI"}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li span::before{margin-right:.7em}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li[data-a="1"] span::before{content:"I"}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li[data-a="2"] span::before{content:"II"}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li[data-a="3"] span::before{content:"III"}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li[data-a="4"] span::before{content:"IV"}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li[data-a="5"] span::before{content:"V"}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-rail li[data-a="6"] span::before{content:"VI"}
   /* a large first letter on each section's opening paragraph */
-  html:has(.t-bg[data-logres]) .t-card .t-h2 + p::first-letter{float:left;font:400 3.6em/.78 var(--disp);color:var(--accent);padding:.08em .1em 0 0}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-card .t-h2 + p::first-letter{float:left;font:400 3.6em/.78 var(--disp);color:var(--accent);padding:.08em .1em 0 0}
   /* an asterism between the sections after the story */
-  html:has(.t-bg[data-logres]) .t-after{position:relative}
-  html:has(.t-bg[data-logres]) .t-after::before{content:"⁂";position:absolute;top:22px;left:50%;transform:translateX(-50%);font:400 22px/1 var(--disp);color:rgba(var(--accent-rgb),.7);z-index:2}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-after{position:relative}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-after::before{content:"⁂";position:absolute;top:22px;left:50%;transform:translateX(-50%);font:400 22px/1 var(--disp);color:rgba(var(--accent-rgb),.7);z-index:2}
   /* candlelit edges, and the dark of the page in the colour of the night */
-  html:has(.t-bg[data-logres]) .t-bg .t-grain{opacity:.14;box-shadow:inset 0 0 200px 40px rgba(2,3,4,.5)}
-  html:has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-bg .t-grain{opacity:.14;box-shadow:inset 0 0 200px 40px rgba(2,3,4,.5)}
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .enav-bar{background:rgba(8,9,12,.72)}
+  /* the old amber washes read as brown smudges in the night wood */
+  html:not([data-theme="light"]):has(.t-bg[data-logres]) .glows{display:none}
   /* the hero: words on the left, the castle on the right */
   @media (min-width:701px){
-    html:has(.t-bg[data-logres]) .t-hero-in{align-items:flex-start;text-align:left;margin-left:max(24px,calc(50% - 600px));margin-right:auto;max-width:min(560px,44vw)}
-    html:has(.t-bg[data-logres]) .t-hero-in .t-cue{align-items:flex-start}
-    html:has(.t-bg[data-logres]) .t-hero-in .t-h1{font-size:clamp(56px,6vw,92px);line-height:1}
+    html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-hero-in{align-items:flex-start;text-align:left;margin-left:max(24px,calc(50% - 600px));margin-right:auto;max-width:min(560px,44vw)}
+    html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-hero-in .t-cue{align-items:flex-start}
+    html:not([data-theme="light"]):has(.t-bg[data-logres]) .t-hero-in .t-h1{font-size:clamp(56px,6vw,92px);line-height:1}
   }
 </style>

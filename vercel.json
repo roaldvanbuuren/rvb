@@ -9,7 +9,7 @@
       "permanent": true
     },
     {
-      "source": "/starry",
+      "source": "/logres",
       "destination": "/",
       "permanent": false
     }
